@@ -76,6 +76,7 @@ Each tool asks for a Confluence personal access token. Tokens are typed into the
 | `confluence_text.py` | Writes the Hub's own text into its Confluence pages, creates pages the Hub added later and arranges the page tree. Run it without `--apply` to review first. |
 | `confluence_cleanup.py` | Moves pages the Hub no longer uses to the space trash, children first. |
 | `canto_sync.py` | Publishes the Canto slideshow (images and a manifest) to the Photography Media page. With `--publish`, sends the last snapshot without Canto. |
+| `add_deck.py` | Adds a talk to Approved slide decks: the deck (under 100 MB, named `YYYY-MM Title.pptx`) labelled approved, its details (`--speaker`, `--event`, `--topic`, `--audience`, `--made-by`, `--classification`) and a cover picture with the same name. |
 | `announce.py` | Sets the message in the announcement bar (`announce.py "Beta · Welcome…"`), shows it (`--show`) or hides it (`--off`). It keeps one empty page for the bar, labelled `announcement` and `announcement-bar`. |
 
 To use the clipboard instead of typing the token, copy it and put `CONFLUENCE_TOKEN="$(pbpaste)"` in front of the command, then clear the clipboard with `pbcopy < /dev/null`.

@@ -1,5 +1,17 @@
 # Changes
 
+## 2.27.1 Sustainability, a topic for slide decks
+
+- **Approved slide decks has a Sustainability topic**, in teal, for talks about sustainability, climate, carbon or the green economy. A deck can also name its topic in its details ("Topic: Sustainability").
+- **Adding a deck from the terminal** (`add_deck.py`):
+  - It uploads a deck to Approved slide decks, labels it approved and writes its details: speaker, event, topic, audience, made by and classification.
+  - A picture beside it with the same name goes up as its cover.
+  - It refuses anything over Confluence's 100 MB limit before sending, and adding the same deck again makes a new version.
+- The first deck through it is the Director-General's ICRI 2026 talk, Green Generation, as a library copy under 100 MB:
+  - the built-in trailer is now a still that links to the trailer in the Staff Resources Portal;
+  - the three hidden option slides are gone.
+- Three theme files change from the live 2.25.3: `page.vm`, `main.js` and `style.css`. Only `page.vm` changes from 2.27.0.
+
 ## 2.27.0 Canto files in Just added
 
 - **Just added shows new files from Canto.** Tag a file "Hub feature" in Canto's staff library and the next Canto sync lists it. It can be a video, image or document, and it has to be approved and uploaded in the last 90 days. Just added mixes it in with the Hub's own new files, newest first.

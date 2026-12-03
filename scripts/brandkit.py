@@ -76,6 +76,8 @@ DOWNLOAD_GROUPS = {
  'master-deck.html': [
   {'group': 'About the SKAO', 'match': 'about|master|overview|introduc|briefing|press|media|colloquium|exhibition|samagam'},
   {'group': 'Science', 'match': 'science'},
+  # Sustainability sits third, so it takes the teal: a cool colour that still reads as its own.
+  {'group': 'Sustainability', 'match': 'sustainab|green|climate|carbon|net[\\s_-]*zero'},
   {'group': 'Construction progress', 'match': 'construction|progress'},
   {'group': 'SRCNet', 'match': 'srcnet|rcn'},
   {'group': 'Working with local communities', 'match': 'communit'},
