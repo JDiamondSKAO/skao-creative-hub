@@ -52,6 +52,19 @@ def reason(e):
     try: return json.loads(e.read() or b'{}').get('message') or e.reason
     except Exception: return e.reason
 
+def signed_in(get):
+    """Check the token before anything else, and stop with a plain message if Confluence doesn't accept it.
+    Confluence treats a token it doesn't accept as a signed-out visitor, who can't see the space, so every page
+    would otherwise come back as "not found". (Shared with announce.py.)"""
+    try:
+        me = get('/rest/api/user/current')
+    except HTTPError:
+        me = {'type': 'anonymous'}
+    if me.get('type') == 'anonymous' or not (me.get('username') or me.get('userKey')):
+        sys.exit("Confluence didn't accept that token, so nothing was changed. Check you copied all of it, or make a "
+                 'new one in Confluence: your profile picture, Settings, Personal Access Tokens.')
+    print('Signed in to Confluence.')
+
 def gather():
     spec = json.loads((ROOT / 'dev' / 'brandbank-map.json').read_text())
     routes = json.loads((ROOT / 'evidence' / 'interior-route-map.json').read_text())
@@ -94,16 +107,7 @@ def upload():
     token = confluence_token()
     head = {'Authorization': f'Bearer {token}', 'X-Atlassian-Token': 'nocheck', 'Accept': 'application/json'}
     get = lambda path: json.loads(http('GET', base + path, head)[1])
-    # Check the token first. Confluence treats a token it doesn't accept as a signed-out visitor, who can't
-    # see the space, so every page would otherwise come back as "not found".
-    try:
-        me = get('/rest/api/user/current')
-    except HTTPError as e:
-        me = {'type': 'anonymous'}
-    if me.get('type') == 'anonymous' or not (me.get('username') or me.get('userKey')):
-        sys.exit("Confluence didn't accept that token, so nothing was uploaded. Check you copied all of it, or make a "
-                 'new one in Confluence: your profile picture, Settings, Personal Access Tokens.')
-    print('Signed in to Confluence.')
+    signed_in(get)
     only = [a for a in sys.argv[1:] if not a.startswith('--')]
     done = failed = skipped = retired = 0
     for folder in sorted(p for p in KIT.iterdir() if p.is_dir() and (not only or p.name in only)):

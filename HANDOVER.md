@@ -11,7 +11,8 @@ Updated 3 December 2026, for whoever picks this up next, whether a person or ano
 - **The announcement bar** shows the newest page in the space labelled `announcement`. Its title is the message.
   - A word or two before a "·" or ":" becomes the bar's label: "Beta · Welcome, EG, and thanks for testing the Creative Hub" shows "Beta".
   - If the page is empty, the message is plain text. Otherwise it links to the page, inside the Hub.
-  - To change the message, edit the page title. To hide the bar, remove the label. Each version of the page shows again to people who closed the earlier one.
+  - `python3 scripts/announce.py "Beta · Welcome, EG, and thanks for testing the Creative Hub"` sets the message, `--show` says what the bar shows and `--off` hides it. It keeps one empty page under the home page, found by its second label `announcement-bar`, so it never renames another page.
+  - Each new message is a new version of the page, so it shows again to people who closed the last one.
 - **Uploading files** (`upload_kit.py --upload`) asks for your Confluence token. If pasting into the hidden prompt is awkward, copy the token and run `CONFLUENCE_TOKEN="$(pbpaste)" python3 scripts/upload_kit.py --upload "<page>"`, then clear the clipboard with `pbcopy < /dev/null`. It checks the token before anything else. If Confluence doesn't accept it, it says so and uploads nothing.
 - **Confluence is set up.** The Hub's own text is in its pages, the newer pages exist (Partner templates, Partner logos, Construction overview, Share your presentation) and the page tree follows the Hub's sections. Pages the Hub no longer uses were moved to the space trash with `confluence_cleanup.py`, and the Events pages went with them. These scripts were run on 21 October, and `confluence_text.py` again on 26 November.
   - The second run gave three pages their Hub names: Approved slide decks, Slide deck and template, and Partner logos.
