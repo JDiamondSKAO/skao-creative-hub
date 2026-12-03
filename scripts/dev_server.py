@@ -64,6 +64,13 @@ def search(cql, limit):
         if like: rows = [r for r in rows if any(t in r['title'].lower() for t in like)]
         rows.sort(key=lambda r: r['title'].lower()) if 'ORDER BY title' in cql else rows.sort(key=lambda r: r['_when'], reverse=True)
         return rows[:limit]
+    # The announcement query is also sorted by lastmodified, so it's answered before the recently-edited pages.
+    if 'label="announcement"' in cql:
+        ann = FIXTURES.get('announcement')
+        if not ann or '--no-announcement' in ARGS: return []
+        ref = page_ref(ann['page']); ref.update(title=ann['title'], version={'number': ann.get('version', 1)})
+        if 'body' in ann: ref['body'] = {'storage': {'value': ann['body']}}   # "" for a page that is just a message
+        return [ref]
     if 'type=page' in cql and 'lastmodified' in cql:
         # Stand-in edit dates: a page's newest file, else a fixed date over the past few months.
         rows = []
@@ -72,11 +79,6 @@ def search(cql, limit):
             ref['version'] = {'number': 1, 'when': edited(name)}
             rows.append(ref)
         return sorted(rows, key=lambda r: r['version']['when'], reverse=True)[:limit]
-    if 'label="announcement"' in cql:
-        ann = FIXTURES.get('announcement')
-        if not ann or '--no-announcement' in ARGS: return []
-        ref = page_ref(ann['page']); ref.update(title=ann['title'], version={'number': ann.get('version', 1)})
-        return [ref]
     terms = [t.lower() for t in re.findall(r'(?:title|text)~"((?:[^"\\]|\\.)*)"', cql)]
     hits = []
     for name, r in INDEX.items():

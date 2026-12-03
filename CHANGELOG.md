@@ -1,5 +1,13 @@
 # Changes
 
+## 2.26.1 The announcement bar sets its own label
+
+- **A page title can set the bar's label.** The bar shows the newest Hub page labelled "announcement". A title like "Beta · Welcome, EG, and thanks for testing the Creative Hub" now shows "Beta" in place of "New on the Hub", with the rest as the message. A colon works too ("New: …"), for a word or two before it.
+- **An empty page is just a message.** If the labelled page has nothing on it, the bar shows its title as plain text, with no link.
+- **Otherwise the bar's link stays in the Hub** when the page is in the site's tree, like Just added since 2.25.2, instead of opening Confluence's own view.
+- Local test mode answers the announcement before its recently-edited pages, so the bar shows the test announcement again.
+- Three theme files change from the live 2.25.3 (and from 2.26.0): `page.vm`, `main.js` and `style.css`.
+
 ## 2.26.0 Slide deck and template, simplified
 
 - **The SKAO slide deck leads.** It has one panel of its own at the top of the page: its cover as a small stack of slides, what it is, its version, the download button, and a note on where its facts come from (with a link to Construction overview for this month's construction figures).

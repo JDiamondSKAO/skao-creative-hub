@@ -690,17 +690,30 @@ document.addEventListener("DOMContentLoaded", () => {
       try {
         const ctx = document.body.dataset.context || "";
         const cql = 'type=page AND space="CRH" AND label="announcement" ORDER BY lastmodified DESC';
-        const res = await fetch(ctx + "/rest/api/content/search?" + new URLSearchParams({ cql, limit: "1", expand: "version" }), { credentials: "same-origin", headers: { Accept: "application/json" } });
+        const res = await fetch(ctx + "/rest/api/content/search?" + new URLSearchParams({ cql, limit: "1", expand: "version,body.storage" }), { credentials: "same-origin", headers: { Accept: "application/json" } });
         if (!res.ok) return;
         const r = ((await res.json()).results || [])[0];
         if (!r || !r.title) return;
-        item = { key: String(r.id) + ":" + String(r.version?.number || ""), title: String(r.title), href: ctx + (r._links?.webui || "/pages/viewpage.action?pageId=" + encodeURIComponent(r.id)) };
+        // A page with nothing on it is just a message, so the bar shows it as text rather than a link.
+        const body = r.body?.storage?.value;
+        const empty = typeof body === "string" && !/\S/.test(body.replace(/<[^>]*>/g, "").replace(/&nbsp;|&#160;/g, " "));
+        // The page opens in the Hub when it's in the site's tree, and in Confluence's own view otherwise.
+        item = { key: String(r.id) + ":" + String(r.version?.number || ""), title: String(r.title), plain: empty, href: hubHref(r.id) || ctx + (r._links?.webui || "/pages/viewpage.action?pageId=" + encodeURIComponent(r.id)) };
       } catch { return; }
     }
     try { if (localStorage.getItem(KEY) === item.key) return; } catch {}
-    link.textContent = item.title;
+    // A title can set the bar's own label: "Beta · Welcome, and thanks for testing the Creative Hub" (or "Beta: …")
+    // shows "Beta" in place of "New on the Hub". Only a word or two before the dot or colon counts as a label.
+    const lead = item.title.match(/^\s*([\p{L}\p{N}][\p{L}\p{N} '-]{0,15}?)\s*[·:]\s+(\S.*)$/u);
+    const label = el.querySelector(".announce-tag")?.lastChild;
+    if (lead && label?.nodeType === 3) label.textContent = lead[1];
+    link.textContent = lead ? lead[2] : item.title;
     const href = safeLink(item.href);
-    if (href) link.href = href;
+    if (item.plain) {
+      const text = document.createElement("span");
+      text.id = link.id; text.className = "announce-plain"; text.textContent = link.textContent;
+      link.replaceWith(text);
+    } else if (href) link.href = href;
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches || !el.animate;
     const grow = (from, to, done) => {
       const h = el.scrollHeight + "px";

@@ -209,7 +209,24 @@ const wait=()=>new Promise(r=>setTimeout(r,10));
  lpw.eval(fs.readFileSync(path.join(root,'js/main.js'),'utf8').replace("document.addEventListener(\"DOMContentLoaded\", () => {",'(()=>{').replace(/\}\);\s*$/, '})();'));await wait();await wait();
  const lq=s=>lpw.document.querySelector(s);assert(annCql.includes('label="announcement"'));assert(!lq('#announcement').hidden,'a newer version of a dismissed announcement shows again');
  assert.equal(lq('#announcementLink').textContent,'<b>Brand Book 2026</b> is out');assert(!lq('#announcementLink b'));assert(lq('#announcementLink').href.endsWith('/display/CRH/Brand'));lp.window.close();
- pass('Announcement banner shows the newest labelled page as text, dismisses per version and stays hidden without one');
+ // A title can set the bar's label ("Beta · …"), and a page in the site's tree opens in the Hub.
+ const bp=dom('index.html','confluence',h=>h.replace('</body>','<nav id="hubRoutes" hidden><a data-page-id="77" href="/crh/welcome-77.html">Welcome</a></nav></body>'));const bpw=bp.window;
+ bpw.fetch=async u=>{const cql=new URL(u,'http://localhost').searchParams.get('cql')||'';if(cql.includes('announcement'))return {ok:true,json:async()=>({results:[{id:'77',title:'Beta · Welcome, EG, and thanks for testing the Creative Hub',version:{number:1},_links:{webui:'/display/CRH/Welcome'}}]})};return {ok:true,json:async()=>({results:[]})}};
+ bpw.document.body.dataset.mode='confluence';
+ bpw.eval(fs.readFileSync(path.join(root,'js/main.js'),'utf8').replace("document.addEventListener(\"DOMContentLoaded\", () => {",'(()=>{').replace(/\}\);\s*$/, '})();'));await wait();await wait();
+ const bq=s=>bpw.document.querySelector(s);
+ assert.equal(bq('.announce-tag').textContent.trim(),'Beta','a title can set the bar’s own label: '+bq('.announce-tag').textContent);
+ assert.equal(bq('#announcementLink').textContent,'Welcome, EG, and thanks for testing the Creative Hub');
+ assert(bq('#announcementLink').href.endsWith('/crh/welcome-77.html'),'the link opens the page in the Hub: '+bq('#announcementLink').href);bp.window.close();
+ // A page with nothing on it is just a message: the bar shows it as text, with no link.
+ const ep=dom('index.html','confluence');const epw=ep.window;
+ epw.fetch=async u=>{const cql=new URL(u,'http://localhost').searchParams.get('cql')||'';if(cql.includes('announcement'))return {ok:true,json:async()=>({results:[{id:'78',title:'Beta · Welcome, EG, and thanks for testing the Creative Hub',version:{number:1},body:{storage:{value:'<p>&nbsp;</p>'}},_links:{webui:'/display/CRH/Welcome'}}]})};return {ok:true,json:async()=>({results:[]})}};
+ epw.document.body.dataset.mode='confluence';
+ epw.eval(fs.readFileSync(path.join(root,'js/main.js'),'utf8').replace("document.addEventListener(\"DOMContentLoaded\", () => {",'(()=>{').replace(/\}\);\s*$/, '})();'));await wait();await wait();
+ const eq=s=>epw.document.querySelector(s);
+ assert(!eq('#announcement').hidden&&eq('#announcementLink').tagName==='SPAN'&&!eq('#announcementLink').hasAttribute('href'),'an empty page shows as text, not a link');
+ assert.equal(eq('#announcementLink').textContent,'Welcome, EG, and thanks for testing the Creative Hub');ep.window.close();
+ pass('Announcement banner shows the newest labelled page as text, dismisses per version and stays hidden without one; a title can set its label, Hub pages open in the Hub, and an empty page is plain text');
  const es=dom('index.html','confluence'),ew=es.window;ew.fetch=async()=>({ok:true,json:async()=>({results:[]})});ew.document.body.dataset.mode='confluence';
  ew.eval(fs.readFileSync(path.join(root,'js/main.js'),'utf8').replace("document.addEventListener(\"DOMContentLoaded\", () => {",'(()=>{').replace(/\}\);\s*$/, '})();'));await wait();await wait();
  assert(ew.document.querySelector('#latestStrip').hidden,'no empty Just added strip');es.window.close();pass('Just added strip stays hidden when there are no new files');

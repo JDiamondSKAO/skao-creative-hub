@@ -7,7 +7,11 @@ Updated 3 December 2026, for whoever picks this up next, whether a person or ano
 ## Where things stand
 
 - **Live.** Theme **2.25.3** runs on the Scroll Viewport site for the Confluence space `CRH`. It was uploaded and checked on 3 December, with version 1.1 of the SKAO slide deck attached to Slide deck and template. Branch `main` holds the latest release, and each release is tagged.
-- **2.26.0 is packaged and waiting to go up.** It simplifies Slide deck and template: the slide deck leads in its own panel, then the blank template's six versions, then Good to know. Upload the theme files `page.vm`, `main.js` and `style.css` from `release/go-live/theme/`. No files need uploading to Confluence.
+- **2.26.1 is packaged and waiting to go up** (it includes 2.26.0). It simplifies Slide deck and template: the slide deck leads in its own panel, then the blank template's six versions, then Good to know. It also lets the announcement bar set its own label. Upload the theme files `page.vm`, `main.js` and `style.css` from `release/go-live/theme/`. No files need uploading to Confluence.
+- **The announcement bar** shows the newest page in the space labelled `announcement`. Its title is the message.
+  - A word or two before a "·" or ":" becomes the bar's label: "Beta · Welcome, EG, and thanks for testing the Creative Hub" shows "Beta".
+  - If the page is empty, the message is plain text. Otherwise it links to the page, inside the Hub.
+  - To change the message, edit the page title. To hide the bar, remove the label. Each version of the page shows again to people who closed the earlier one.
 - **Uploading files** (`upload_kit.py --upload`) asks for your Confluence token. If pasting into the hidden prompt is awkward, copy the token and run `CONFLUENCE_TOKEN="$(pbpaste)" python3 scripts/upload_kit.py --upload "<page>"`, then clear the clipboard with `pbcopy < /dev/null`. It checks the token before anything else. If Confluence doesn't accept it, it says so and uploads nothing.
 - **Confluence is set up.** The Hub's own text is in its pages, the newer pages exist (Partner templates, Partner logos, Construction overview, Share your presentation) and the page tree follows the Hub's sections. Pages the Hub no longer uses were moved to the space trash with `confluence_cleanup.py`, and the Events pages went with them. These scripts were run on 21 October, and `confluence_text.py` again on 26 November.
   - The second run gave three pages their Hub names: Approved slide decks, Slide deck and template, and Partner logos.
