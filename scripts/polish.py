@@ -372,7 +372,7 @@ def latest_strip():
  """One quiet line of the newest files; hidden until there is something to show."""
  return ('<section class="latest-strip" id="latestStrip" aria-labelledby="latestHeading" hidden><div class="strip-label"><h2 id="latestHeading">Just added</h2>'
   '<p class="latest-lead" id="latestLead">Newest approved files</p></div>'
-  '<div id="latestAssets" class="strip-items" data-approval-label="approved"></div>'
+  f'<div id="latestAssets" class="strip-items" data-approval-label="approved" data-canto-page="{CANTO_PAGE}"></div>'
   '<a class="strip-all" href="resources.html#newest">See all <span aria-hidden="true">→</span></a></section>')
 
 # Canto showcase slots: the gallery on Photos and video, and strips on topic pages

@@ -1364,35 +1364,38 @@ document.addEventListener("DOMContentLoaded", () => {
     section.append(wrap);
     return section;
   }
+  // The Canto sync's manifest (canto-showcase.json), attached to one Hub page (data-canto-page). Reading that page's
+  // attachments needs no search index; Confluence search is the fallback, as it can lag behind a new upload.
+  // The slideshow and Just added both read it.
+  const CANTO_LINK = /^https:\/\/[a-z0-9-]+\.canto\.global\//i;
+  async function cantoManifest(ctx, page) {
+    const json = { credentials: "same-origin", headers: { Accept: "application/json" } }, MANIFEST = "canto-showcase.json";
+    let hit = null;
+    if (page) {
+      const res = await fetch(ctx + "/rest/api/content/" + encodeURIComponent(page) + "/child/attachment?" + new URLSearchParams({ filename: MANIFEST }), json);
+      if (res.ok) hit = ((await res.json()).results || []).find((r) => r.title === MANIFEST) || null;
+    }
+    if (!hit) {
+      const cql = 'type=attachment AND space="CRH" AND title="' + MANIFEST + '"';
+      const res = await fetch(ctx + "/rest/api/content/search?" + new URLSearchParams({ cql, limit: "1" }), json);
+      if (res.ok) hit = ((await res.json()).results || [])[0] || null;
+    }
+    const url = hit && safeLink(ctx + (hit._links?.download || ""));
+    if (!url) throw Error("no " + MANIFEST + " found" + (page ? " on page " + page : ""));
+    const m = await fetch(url, { credentials: "same-origin" });
+    if (!m.ok) throw Error(MANIFEST + " did not download (" + m.status + ")");
+    return m.json();
+  }
   // Canto showcase: images synced from the staff media folder into a Hub page's attachments.
   loadCanto();
   async function loadCanto() {
     const slots = $$("[data-canto]");
     if (!slots.length || document.body.dataset.mode === "preview") return;
     const ctx = document.body.dataset.context || "";
-    const CANTO = /^https:\/\/[a-z0-9-]+\.canto\.global\//i;
+    const CANTO = CANTO_LINK;
     let manifest;
-    try {
-      const json = { credentials: "same-origin", headers: { Accept: "application/json" } }, MANIFEST = "canto-showcase.json";
-      // The sync attaches its manifest to one Hub page (data-canto-page). Reading that page's attachments needs no
-      // search index; Confluence search is the fallback, as it can lag behind a new upload.
-      const page = slots.map((s) => s.dataset.cantoPage).find(Boolean);
-      let hit = null;
-      if (page) {
-        const res = await fetch(ctx + "/rest/api/content/" + encodeURIComponent(page) + "/child/attachment?" + new URLSearchParams({ filename: MANIFEST }), json);
-        if (res.ok) hit = ((await res.json()).results || []).find((r) => r.title === MANIFEST) || null;
-      }
-      if (!hit) {
-        const cql = 'type=attachment AND space="CRH" AND title="' + MANIFEST + '"';
-        const res = await fetch(ctx + "/rest/api/content/search?" + new URLSearchParams({ cql, limit: "1" }), json);
-        if (res.ok) hit = ((await res.json()).results || [])[0] || null;
-      }
-      const url = hit && safeLink(ctx + (hit._links?.download || ""));
-      if (!url) { console.warn("Creative Hub: no " + MANIFEST + " found" + (page ? " on page " + page : "") + ", so the Canto slideshow stays hidden."); return; }
-      const m = await fetch(url, { credentials: "same-origin" });
-      if (!m.ok) { console.warn("Creative Hub: " + MANIFEST + " did not download (" + m.status + ")."); return; }
-      manifest = await m.json();
-    } catch (e) { console.warn("Creative Hub: the Canto slideshow could not load.", e); return; }
+    try { manifest = await cantoManifest(ctx, slots.map((s) => s.dataset.cantoPage).find(Boolean)); }
+    catch (e) { console.warn("Creative Hub: the Canto slideshow stays hidden: " + (e?.message || e)); return; }
     const asset = (a) => {
       const src = typeof a?.src === "string" && a.src.startsWith("/download/attachments/") ? safeLink(ctx + a.src) : null;
       const href = typeof a?.href === "string" && CANTO.test(a.href) ? a.href : null;
@@ -1532,11 +1535,18 @@ document.addEventListener("DOMContentLoaded", () => {
       return [...pages.values()].slice(0, 3).map((files, i) => {
         const r = files[0], ext = (r.title.match(/\.([a-z0-9]+)$/i)?.[1] || "file").toLowerCase();
         const a = document.createElement("a"); a.className = "strip-item"; a.style.setProperty("--i", i);
-        const page = example ? null : safeLink(r.pageHref || r.download);
-        if (page) a.href = page + (r.pageHref ? "#downloads" : ""); else a.setAttribute("aria-disabled", "true");
+        // Files in Canto open in the Staff Resources Portal, in a new tab: the file itself when it's alone, else its album.
+        const page = example ? null : r.external ? (files.length === 1 && r.single) || r.pageHref : safeLink(r.pageHref || r.download);
+        if (page) { a.href = page + (r.pageHref && !r.external ? "#downloads" : ""); if (r.external) { a.target = "_blank"; a.rel = "noopener"; } }
+        else a.setAttribute("aria-disabled", "true");
         const badge = document.createElement("span"); badge.className = "file-badge"; badge.dataset.ext = ext; badge.textContent = ext.toUpperCase().slice(0, 4);
         const text = document.createElement("span"); text.className = "strip-text";
         const name = document.createElement("strong"); name.textContent = r.pageTitle || fileName(r.title);
+        if (r.external) {
+          const out = document.createElement("span"); out.setAttribute("aria-hidden", "true"); out.textContent = " ↗";
+          const sr = document.createElement("span"); sr.className = "sr-only"; sr.textContent = " (Staff Resources Portal, opens in a new tab)";
+          name.append(out, sr);
+        }
         const meta = document.createElement("span"); meta.className = "strip-meta";
         // The file name gives way before the date does.
         const what = document.createElement("span"), date = document.createElement("span");
@@ -1607,6 +1617,17 @@ document.addEventListener("DOMContentLoaded", () => {
         rows = (await query('type=attachment AND space="CRH" ORDER BY created DESC', 50)).filter((r) => DELIVERABLE.test(r.title)).slice(0, many);
         $("#latestHeading").textContent = "Latest files in the Hub";
         $("#latestLead").textContent = "Recent uploads: check approval on the source page";
+      }
+      // Files tagged "Hub feature" in Canto join the strip, newest first with the Hub's own. The Canto sync lists them
+      // in its manifest ("new"), each with its album and a link to it in the Staff Resources Portal.
+      if (strip && box.dataset.cantoPage) {
+        const m = await cantoManifest(ctx, box.dataset.cantoPage).catch(() => null);
+        const canto = (Array.isArray(m?.new) ? m.new : []).filter((n) => CANTO_LINK.test(String(n?.href || ""))).map((n) => ({
+          title: String(n.title || "Untitled") + "." + (String(n.ext || "").replace(/[^a-z0-9]/gi, "").slice(0, 4) || (n.kind === "video" ? "mp4" : "file")),
+          when: n.when, external: true, single: String(n.href), pageTitle: String(n.album || "Staff Resources Portal"),
+          pageHref: CANTO_LINK.test(String(n.albumHref || "")) ? String(n.albumHref) : String(n.href),
+        }));
+        if (canto.length) rows = rows.concat(canto).sort((x, y) => (Date.parse(y.when) || 0) - (Date.parse(x.when) || 0));
       }
       if (!rows.length) { status("No new files yet. Browse all resources for everything in the Hub."); return; }
       show(strip ? stripItems(rows, false) : rows.map((r) => card(r, false)));

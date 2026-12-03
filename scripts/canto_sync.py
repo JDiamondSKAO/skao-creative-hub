@@ -29,7 +29,9 @@ Environment
                       Don't point this at a portal that doesn't include the staff folder: Canto then says the
                       album "cannot be accessed" and offers to remove the file's record.
   CANTO_ASSET_URL, CANTO_ALBUM_URL, CANTO_FOLDER_URL  override any of the three link templates
-  CANTO_FEATURE_TAG   Canto tag or keyword that pins an asset to Highlights (default "Hub feature")
+  CANTO_FEATURE_TAG   Canto tag or keyword that pins an asset to Highlights (default "Hub feature"). Files with it, of any
+                      kind (videos, images, documents), uploaded in the last CANTO_NEW_DAYS days (default 90), are also
+                      listed in the manifest as "new": the homepage's Just added shows them beside the Hub's own files.
   CANTO_POOL          newest assets considered per album (default 100)
   CANTO_GROUP_DEPTH   path levels below the folder that define a collection (default 3)
   CANTO_ORDER         collections to list first, comma-separated (default "SKA-Low,SKA-Mid,Hero shots")
@@ -321,9 +323,38 @@ def link_templates(portal=''):
     return base + '/album/{album}?column={kind}&id={id}', base + '/album/{id}', base + '/folder/{id}'
 
 def asset_link(domain, asset, album_id='', template=None):
-    kind = 'video' if str(asset.get('scheme', '')).lower() == 'video' else 'image'
+    scheme = str(asset.get('scheme', '')).lower()
+    kind = scheme if scheme in ('video', 'document', 'audio') else 'image'
     template = template or (ASSET_URL if album_id else ANY_ASSET_URL)
     return template.format(domain=domain, kind=kind, id=asset['id'], album=album_id)
+
+# ---------- Just added (pure, covered by --self-test) ----------
+
+JUST_ADDED = 12  # Canto files the homepage's Just added strip can choose from
+
+def canto_when(value):
+    """Canto's time (20261203124500000, the upload time) as an ISO date in UTC, or ''."""
+    m = re.match(r'(\d{4})(\d{2})(\d{2})(\d{2})?(\d{2})?(\d{2})?', str(value or ''))
+    if not m: return ''
+    try: return datetime(*(int(x or 0) for x in m.groups()), tzinfo=timezone.utc).isoformat().replace('+00:00', 'Z')
+    except ValueError: return ''
+
+def ext_of(asset):
+    m = re.search(r'\.([A-Za-z0-9]{2,5})$', str(asset.get('name') or ''))
+    return m.group(1).lower() if m else ''
+
+def just_added(pools, albums, feature_tag, now, days, limit=JUST_ADDED):
+    """Files in the staff folder tagged feature_tag, of any kind, approved, not marked as uncleared and uploaded in the
+    last `days` days, newest first: [(asset, album)], each file once (in the first album it's found in)."""
+    found, cutoff = {}, now.timestamp() - days * 86400
+    for al in albums:
+        for a in pools.get(al['id'], []):
+            if not a.get('id') or str(a['id']) in found or not is_featured(a, feature_tag): continue
+            if str(a.get('approvalStatus', 'Approved')).lower() != 'approved' or BLOCKED.search(text_of(a)): continue
+            when = canto_when(a.get('time'))
+            if not when or datetime.fromisoformat(when.replace('Z', '+00:00')).timestamp() < cutoff: continue
+            found[str(a['id'])] = (a, al)
+    return sorted(found.values(), key=lambda t: str(t[0].get('time') or ''), reverse=True)[:limit]
 
 def build_manifest(albums, domain, page_id, folder_path, asset_url=None, album_url=None, generated=None):
     """albums: [(album, [assets])]. Returns the manifest the theme reads."""
@@ -498,6 +529,13 @@ def run(args):
     for asset, album_id in highlights: sources[str(asset['id'])] = asset
     manifest['highlights'] = [item(a, al) for a, al in highlights]
     log(f'  Highlights: {len(highlights)} ({sum(1 for a, _ in highlights if is_featured(a, feature))} tagged "{feature}")')
+    # Just added: recent files tagged "Hub feature", by the name Comms gave them, with their album and portal links.
+    days = int(env('CANTO_NEW_DAYS', 90))
+    fresh = just_added(pools, albums, feature, datetime.now(timezone.utc), days)
+    manifest['new'] = [{'id': str(a['id']), 'title': tidy_title(a), 'ext': ext_of(a), 'kind': str(a.get('scheme') or '').lower(),
+                        'when': canto_when(a.get('time')), 'href': link(al['id'], a), 'album': tidy_segment(str(al.get('name') or '')),
+                        'albumHref': album_url.format(domain=domain, id=al['id'])} for a, al in fresh]
+    log(f'  Just added: {len(fresh)} tagged "{feature}" in the last {days} days' + (': ' + ', '.join(i['title'] for i in manifest['new']) if fresh else ''))
     files = {}
     for aid, asset in sources.items():
         thumb = f'{THUMB_PREFIX}{re.sub(r"[^A-Za-z0-9_-]", "", aid)}.jpg'
@@ -540,7 +578,11 @@ def publish(args):
     missing = [n for n in names if not (folder / n).exists()]
     if missing: sys.exit(f'{len(missing)} images are missing from {folder}, for example {missing[0]}.')
     base = os.environ.get('CONFLUENCE_BASE') or 'https://confluence.skatelescope.org'
-    token = os.environ.get('CONFLUENCE_TOKEN') or getpass.getpass('Confluence personal access token (it will not show): ').strip() or sys.exit('No token given.')
+    # The same token routine as the other Confluence tools: cleaned of what pasting adds, and checked before anything else.
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from upload_kit import confluence_token, signed_in
+    token = confluence_token()
+    signed_in(lambda path: json.loads(http('GET', base.rstrip('/') + path, {'Authorization': f'Bearer {token}', 'Accept': 'application/json'})[1]))
     conf = Confluence(base, token, page_id)
     existing = conf.attachments()
     for i, name in enumerate(names, 1):
@@ -624,6 +666,22 @@ def self_test():
     night_cap = next(cap for name, _, cap in SUBJECTS if name == 'night')
     assert sum(1 for a, _ in mixed if subject_of(a) == 'night') == night_cap, f'at most {night_cap} night skies in a mixed pick'
     assert has_people({'description': 'Team installs the third hydrogen maser in South Africa.'}) and not has_people({'description': 'Aerial view of the S8 cluster.'})
+    # Just added: tagged files of any kind from the last 90 days, newest first, once each, uncleared ones left out.
+    assert canto_when('20261203124500000') == '2026-12-03T12:45:00Z' and canto_when('2026') == '' and canto_when(None) == ''
+    assert asset_link('skao', {'id': 'd1', 'scheme': 'document'}, 'A1', pa) == 'https://skao.canto.global/v/SKAOStaff/album/A1?column=document&id=d1'
+    tag = {'tag': ['Hub feature'], 'approvalStatus': 'Approved'}
+    trailer = {**tag, 'id': 'tr', 'name': 'SKAO event trailer 2026.mp4', 'scheme': 'video', 'time': '20261203124500000'}
+    deck = {**tag, 'id': 'dk', 'name': 'Talk.pptx', 'scheme': 'document', 'time': '20261203110000000'}
+    old = {**tag, 'id': 'ol', 'name': 'Old.jpg', 'scheme': 'image', 'time': '20260101000000000'}
+    plain = {'id': 'pl', 'name': 'Untagged.mp4', 'scheme': 'video', 'time': '20261203130000000', 'approvalStatus': 'Approved'}
+    held = {**tag, 'id': 'hd', 'name': 'Held.mp4', 'scheme': 'video', 'time': '20261203130000000', 'approvalStatus': 'Pending'}
+    draft = {**tag, 'id': 'df', 'name': 'Cut.mp4', 'scheme': 'video', 'time': '20261203130000000', 'description': 'Draft, do not use.'}
+    shelves = [{'id': 'A1', 'name': 'Published videos - Staff'}, {'id': 'A2', 'name': 'Animations'}]
+    pools_ = {'A1': [trailer, plain, held, draft, old], 'A2': [deck, trailer]}
+    now = datetime(2026, 12, 3, 14, 0, tzinfo=timezone.utc)
+    got = [(a['id'], al['id']) for a, al in just_added(pools_, shelves, 'Hub feature', now, 90)]
+    assert got == [('tr', 'A1'), ('dk', 'A2')], got
+    assert ext_of(trailer) == 'mp4' and tidy_title(trailer) == 'SKAO event trailer 2026' and tidy_segment('Published videos - Staff') == 'Published videos'
     print('canto_sync self-test passed')
 
 if __name__ == '__main__':

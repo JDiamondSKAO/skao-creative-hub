@@ -1,5 +1,15 @@
 # Changes
 
+## 2.27.0 Canto files in Just added
+
+- **Just added shows new files from Canto.** Tag a file "Hub feature" in Canto's staff library and the next Canto sync lists it. It can be a video, image or document, and it has to be approved and uploaded in the last 90 days. Just added mixes it in with the Hub's own new files, newest first.
+  - Canto files are grouped by album, like Hub files by page: one file shows its name, several show "6 new files".
+  - They open in the Staff Resources Portal, in a new tab, marked ↗. A single file opens itself, and several open their album.
+  - Only Canto links are followed.
+- **The Canto sync** (`canto_sync.py`) adds the list to its manifest as `new`, using the name Comms gave each file. Links to documents open them as documents in the portal. Publishing now uses the same token routine as the other tools: the clipboard works and the token is checked first.
+- The slideshow and Just added share one way of finding the manifest.
+- Two theme files change from 2.26.1: `page.vm` and `main.js`.
+
 ## 2.26.1 The announcement bar sets its own label
 
 - **A page title can set the bar's label.** The bar shows the newest Hub page labelled "announcement". A title like "Beta · Welcome, EG, and thanks for testing the Creative Hub" now shows "Beta" in place of "New on the Hub", with the rest as the message. A colon works too ("New: …"), for a word or two before it.

@@ -7,7 +7,14 @@ Updated 3 December 2026, for whoever picks this up next, whether a person or ano
 ## Where things stand
 
 - **Live.** Theme **2.25.3** runs on the Scroll Viewport site for the Confluence space `CRH`. It was uploaded and checked on 3 December, with version 1.1 of the SKAO slide deck attached to Slide deck and template. Branch `main` holds the latest release, and each release is tagged.
-- **2.26.1 is packaged and waiting to go up** (it includes 2.26.0). It simplifies Slide deck and template: the slide deck leads in its own panel, then the blank template's six versions, then Good to know. It also lets the announcement bar set its own label. Upload the theme files `page.vm`, `main.js` and `style.css` from `release/go-live/theme/`. No files need uploading to Confluence.
+- **2.27.0 is packaged** (it includes 2.26.0 and 2.26.1). Upload the theme files `page.vm`, `main.js` and `style.css` from `release/go-live/theme/`. No files need uploading to Confluence.
+  - It simplifies Slide deck and template: the slide deck leads in its own panel, then the blank template's six versions, then Good to know.
+  - The announcement bar can set its own label.
+  - Just added shows Canto files tagged "Hub feature" (see below).
+- **Canto files in Just added.** Tag a file "Hub feature" in Canto's staff library (approved, uploaded in the last 90 days), then refresh the Canto snapshot:
+  1. `python3 scripts/canto_sync.py --dry-run --out build/canto --env dev/canto.env` reads Canto and writes the snapshot locally. Its log lists what's in Just added.
+  2. `python3 scripts/canto_sync.py --publish` sends it to the Photography Media page. It asks for your Confluence token; the clipboard works too, as with the other tools.
+  The first files through were the event trailer and the ICRI 2026 animations (3 December).
 - **The announcement bar** shows the newest page in the space labelled `announcement`. Its title is the message.
   - A word or two before a "·" or ":" becomes the bar's label: "Beta · Welcome, EG, and thanks for testing the Creative Hub" shows "Beta".
   - If the page is empty, the message is plain text. Otherwise it links to the page, inside the Hub.

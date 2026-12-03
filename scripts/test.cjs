@@ -181,6 +181,32 @@ const wait=()=>new Promise(r=>setTimeout(r,10));
   const item=hv.window.document.querySelector('#latestAssets .strip-item');
   assert.equal(item?.getAttribute('href'),'http://localhost/crh/slide-deck-and-template-555.html#downloads','Just added opens the Hub page');
   hv.window.close();pass('Just added and All files open the Hub page, not Confluence’s own view of it');}
+ // Files tagged "Hub feature" in Canto join Just added (from the sync's manifest), newest first with the Hub's own,
+ // and open the Staff Resources Portal in a new tab: the file itself when it's alone, else its album.
+ {const cv=dom('index.html','confluence',h=>h.replace('</body>','<nav id="hubRoutes" hidden><a data-page-id="555" href="/crh/slide-deck-and-template-555.html">Slide deck and template</a></nav></body>'));await wait();
+  assert.equal(cv.window.document.querySelector('#latestAssets').dataset.cantoPage,routes['media.html'].id,'the strip knows where the Canto manifest is');
+  const file={title:'SKAO_PPT.potx',version:{when:'2026-10-21T10:00:00Z'},extensions:{fileSize:2048},_links:{download:'/download/attachments/555/SKAO_PPT.potx'},container:{id:'555',title:'Standard SKAO Template'}};
+  const P='https://skao.canto.global/v/SKAOStaff/album/';
+  const manifest={version:2,albums:[],highlights:[],new:[
+   {id:'tr',title:'SKAO event trailer 2026',ext:'mp4',kind:'video',when:'2026-12-03T12:45:00Z',href:P+'A1?column=video&id=tr',album:'Published videos',albumHref:P+'A1'},
+   {id:'i1',title:'Iceberg',ext:'mp4',kind:'video',when:'2026-12-03T12:40:00Z',href:P+'A2?column=video&id=i1',album:'ICRI 2026',albumHref:P+'A2'},
+   {id:'i2',title:'CO2',ext:'mp4',kind:'video',when:'2026-12-03T12:41:00Z',href:P+'A2?column=video&id=i2',album:'ICRI 2026',albumHref:P+'A2'},
+   {id:'bad',title:'Elsewhere',ext:'mp4',kind:'video',when:'2026-12-03T13:00:00Z',href:'https://example.com/x',album:'Elsewhere',albumHref:'https://example.com/'}]};
+  cv.window.fetch=async u=>{const s=String(u);
+   if(s.includes('/child/attachment'))return {ok:true,json:async()=>({results:[{title:'canto-showcase.json',_links:{download:'/download/attachments/'+routes['media.html'].id+'/canto-showcase.json'}}]})};
+   if(s.includes('canto-showcase.json'))return {ok:true,json:async()=>manifest};
+   const cql=new URL(s,'http://localhost').searchParams.get('cql')||'';return {ok:true,json:async()=>({results:cql.includes('label=')?[file]:[]})};};
+  cv.window.eval(fs.readFileSync(path.join(root,'js/main.js'),'utf8').replace("document.addEventListener(\"DOMContentLoaded\", () => {",'(()=>{').replace(/\}\);\s*$/, '})();'));await wait();await wait();await wait();
+  const items=[...cv.window.document.querySelectorAll('#latestAssets .strip-item')];
+  assert.equal(items.length,3,'two Canto albums and one Hub page: '+items.map(i=>i.textContent).join(' | '));
+  assert.equal(items[0].getAttribute('href'),P+'A1?column=video&id=tr','a single Canto file opens itself in the portal');
+  assert(items[0].target==='_blank'&&items[0].rel==='noopener','Canto links open in a new tab');
+  assert(items[0].querySelector('strong').textContent.startsWith('Published videos ↗'),items[0].querySelector('strong').textContent);
+  assert.equal(items[0].querySelector('.file-badge').textContent,'MP4');assert(items[0].textContent.includes('SKAO event trailer 2026'));
+  assert.equal(items[1].getAttribute('href'),P+'A2','two files from one album open the album');assert(items[1].textContent.includes('2 new files'));
+  assert(items[2].getAttribute('href').endsWith('/crh/slide-deck-and-template-555.html#downloads')&&!items[2].target,'Hub files still open their Hub page');
+  assert(!cv.window.document.querySelector('#latestAssets a[href*="example.com"]'),'only Canto links are followed');
+  cv.window.close();pass('Just added shows files tagged "Hub feature" in Canto, newest first, opening the Staff Resources Portal');}
  const nd=dom('fonts.html'),nw=nd.window,nq=s=>nw.document.querySelector(s);
  const top=[...nw.document.querySelectorAll('#mainNav > a:not(.nav-menu-extra)')];assert.equal(top.length,5);assert.equal(nw.document.querySelectorAll('#mainNav a:not(.nav-menu-extra)').length,5,'menu has no nested panels');
  assert.equal(nq('#mainNav a[aria-current]').getAttribute('href'),'brand.html');
