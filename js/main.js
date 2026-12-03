@@ -880,10 +880,15 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   // A button for one named file, such as the SKAO slide deck on Slide deck and template
   // (data-file-button="slide deck"): it appears once the file is there, with the file's size beside it.
+  // If more than one edition is approved ("2026-10 SKAO slide deck", "2026-11 SKAO slide deck"), the newest wins:
+  // the latest month in the name, then the latest upload.
   function fileButtons(files, ctx) {
+    const edition = (x) => { const m = String(x.title || "").match(/^(\d{4})[-. ]?(\d{2})/); return m ? +m[1] * 100 + +m[2] : 0; };
+    const uploaded = (x) => Date.parse(x.version?.when || "") || 0;
     $$("[data-file-button]").forEach((a) => {
       const want = new RegExp(a.dataset.fileButton.replace(/[^a-z0-9 ]/gi, "").replace(/ +/g, "[\\s_-]*"), "i");
-      const f = files.find((x) => want.test(String(x.title || "")) && !/\.(png|jpe?g|webp)$/i.test(String(x.title || "")));
+      const f = files.filter((x) => want.test(String(x.title || "")) && !/\.(png|jpe?g|webp)$/i.test(String(x.title || "")))
+        .sort((x, y) => edition(y) - edition(x) || uploaded(y) - uploaded(x))[0];
       const href = f && safeLink(ctx + (f._links?.download || ""));
       if (!href) return;
       const card = a.closest(".start-card, .content-body") || document, bytes = size(f.extensions?.fileSize);

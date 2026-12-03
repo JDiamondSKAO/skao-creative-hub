@@ -13,8 +13,10 @@ from brandkit import CLASSIFICATIONS
 
 PAGE = 'standard-template.html'
 TITLE = 'Slide deck and template'
-VERSION = '1.0'
-RELEASED = 'October 2026'
+# The slide deck has its own version, printed on its cover, and a new one whenever its facts are updated.
+# The six templates keep theirs. 1.1 brought the construction figures up to 26 November 2026.
+DECK_VERSION, DECK_EDITION = '1.1', 'November 2026'
+TEMPLATE_VERSION, TEMPLATE_EDITION = '1.0', 'October 2026'
 
 # Picture name -> the slide deck slide it shows (deck_images.py makes deck-cover.webp and so on).
 PICTURES = {
@@ -64,7 +66,8 @@ def template_page():
         '<div class="start-body"><p class="start-kicker">Ready-made slides</p><h3>SKAO slide deck</h3>'
         '<p>The SKAO story in seven sections, with approved facts, photos, charts and layouts. '
         'Keep the slides you need and delete the rest.</p>'
-        '<ul class="start-meta"><li>PowerPoint</li><li data-file-size hidden></li><li>Unrestricted</li></ul>'
+        f'<ul class="start-meta"><li>Version {DECK_VERSION}</li><li>PowerPoint</li><li data-file-size hidden></li>'
+        '<li>Unrestricted</li></ul>'
         '<div class="start-actions"><a class="button" data-file-button="slide deck" hidden>Download the slide deck</a>'
         '<span class="file-pending" data-file-pending>Download coming soon</span>'
         '<a class="text-link" href="#whats-inside">What’s inside</a></div></div></li>'
@@ -105,8 +108,8 @@ def template_page():
                       + gallery + '</dd></div>', links.url('GOOGLE_SLIDES'))
         + '<div><dt>Joint work</dt><dd>Presenting with a partner? Use a <a href="partner-templates.html">partner '
         'template</a>.</dd></div>'
-        f'<div><dt>Version {VERSION}</dt><dd>{RELEASED}, approved by Communications. Downloaded copies don’t '
-        'update, so check here before each talk.</dd></div></dl></section>')
+        f'<div><dt>Versions</dt><dd>Slide deck {DECK_VERSION} ({DECK_EDITION}), templates {TEMPLATE_VERSION} '
+        f'({TEMPLATE_EDITION}). Downloaded copies don’t update, so check here before each talk.</dd></div></dl></section>')
     return ('<div class="task-intro"><div><span class="eyebrow">Slides for every talk</span>'
             '<p>Every SKAO presentation starts here. Take the slide deck for ready-made slides about the SKAO, '
             'or the blank template for your own content.</p></div></div>'

@@ -10,17 +10,34 @@ theme shows on the page). The files come from the local map that local test mode
 bank, the Canto showcase (canto_sync.py publishes that) and the Events files (hidden for now) are left out.
 Gathering replaces the files folder. Uploading never deletes, and skips a file already on its page at the same
 size, so it is safe to run again; a changed file goes up as a new version.
+
+A dated file ("2026-11 SKAO slide deck.pptx") supersedes the older editions of the same name on its page
+("2026-10 SKAO slide deck.pptx"): once the new one is there, the older ones lose their approved label, so the
+Hub stops offering them. The files themselves stay on the page, and adding the label back brings one back.
 """
 from pathlib import Path
 from urllib.parse import urlencode
 from urllib.error import HTTPError
-import getpass, json, os, shutil, sys, uuid
+import getpass, json, os, re, shutil, sys, uuid
 
 ROOT = Path(__file__).resolve().parents[1]
 KIT = ROOT / 'release' / 'go-live' / 'files'
 SPACE = 'CRH'
 SKIP = ('/ADMIN/', '/DEVELOPMENT/', '/LINKS/', '/_LEGACY', '/_REVIEW', '/.')
 LIMIT = 100e6  # Confluence's usual attachment limit
+DATED = re.compile(r'^(\d{4})-(\d{2}) (.+)$')  # "2026-11 SKAO slide deck.pptx": an edition of "SKAO slide deck.pptx"
+
+def superseded(name, existing):
+    """Older editions of a dated file, among the page's attachments, that still carry the approved label."""
+    new = DATED.match(name)
+    if not new: return []
+    old = []
+    for title, att in existing.items():
+        m = DATED.match(title)
+        if not m or m.group(3) != new.group(3) or (m.group(1), m.group(2)) >= (new.group(1), new.group(2)): continue
+        labels = {l.get('name') for l in ((att.get('metadata') or {}).get('labels') or {}).get('results') or []}
+        if 'approved' in labels: old.append(att)
+    return old
 
 def gather():
     spec = json.loads((ROOT / 'dev' / 'brandbank-map.json').read_text())
@@ -65,17 +82,21 @@ def upload():
     head = {'Authorization': f'Bearer {token}', 'X-Atlassian-Token': 'nocheck', 'Accept': 'application/json'}
     get = lambda path: json.loads(http('GET', base + path, head)[1])
     only = [a for a in sys.argv[1:] if not a.startswith('--')]
-    done = failed = skipped = 0
+    done = failed = skipped = retired = 0
     for folder in sorted(p for p in KIT.iterdir() if p.is_dir() and (not only or p.name in only)):
         found = get('/rest/api/content?' + urlencode({'spaceKey': SPACE, 'title': folder.name, 'type': 'page'})).get('results', [])
         if not found:
             print(f'No page called "{folder.name}" in {SPACE} yet. Create it, then run this again.'); continue
         page = found[0]['id']
-        existing = {r['title']: r for r in get(f'/rest/api/content/{page}/child/attachment?limit=500').get('results', [])}
+        existing = {r['title']: r for r in get(f'/rest/api/content/{page}/child/attachment?limit=500&expand=metadata.labels').get('results', [])}
+        present = []  # approved files now on the page, uploaded this time or already there
         for label in ('approved', 'no label'):
             for f in sorted((folder / label).glob('*')) if (folder / label).is_dir() else []:
                 if not f.is_file() or f.name.startswith('.'): continue
-                if (existing.get(f.name) or {}).get('extensions', {}).get('fileSize') == f.stat().st_size: skipped += 1; continue
+                if (existing.get(f.name) or {}).get('extensions', {}).get('fileSize') == f.stat().st_size:
+                    skipped += 1
+                    if label == 'approved': present.append(f.name)
+                    continue
                 boundary = uuid.uuid4().hex
                 body = b''.join([f'--{boundary}\r\nContent-Disposition: form-data; name="minorEdit"\r\n\r\ntrue\r\n'.encode(),
                                  f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{f.name}"\r\n'
@@ -88,9 +109,20 @@ def upload():
                         http('POST', f'{base}/rest/api/content/{att}/label', {**head, 'Content-Type': 'application/json'},
                              json.dumps([{'prefix': 'global', 'name': 'approved'}]).encode())
                     done += 1; print(f'{folder.name}: {f.name}' + (' (approved)' if label == 'approved' else ''))
+                    if label == 'approved': present.append(f.name)
                 except HTTPError as e:
                     failed += 1; print(f'{folder.name}: {f.name} FAILED ({e.code} {e.reason})')
-    print(f'Uploaded {done} files' + (f', skipped {skipped} already there' if skipped else '') + (f', {failed} failed' if failed else ''))
+        # A newer edition on the page takes over: older ones lose the approved label but stay attached.
+        for name in present:
+            for att in superseded(name, existing):
+                try:
+                    http('DELETE', f"{base}/rest/api/content/{att['id']}/label?" + urlencode({'name': 'approved'}), head)
+                    retired += 1; print(f'{folder.name}: {att["title"]} is replaced by {name}, so it is no longer labelled approved (the file stays)')
+                except HTTPError as e:
+                    failed += 1; print(f'{folder.name}: {att["title"]} kept its approved label ({e.code} {e.reason}). Remove the label in Confluence.')
+    print(f'Uploaded {done} file{"" if done == 1 else "s"}' + (f', skipped {skipped} already there' if skipped else '')
+          + (f', {retired} older edition{"" if retired == 1 else "s"} no longer approved' if retired else '')
+          + (f', {failed} failed' if failed else ''))
 
 if __name__ == '__main__':
     upload() if '--upload' in sys.argv else gather()

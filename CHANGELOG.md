@@ -1,5 +1,13 @@
 # Changes
 
+## 2.25.3 The SKAO slide deck, version 1.1
+
+- **Slide deck and template shows version 1.1.** The slide deck now has its own version, printed on its cover, so Good to know gives the two apart: slide deck 1.1 (November 2026), templates 1.0 (October 2026). The deck's card leads with its version too.
+- **The newest edition wins.** If two editions of the slide deck are approved at once, the download button takes the latest month in the file name, then the latest upload.
+- **A new edition retires the old one** (`upload_kit.py`). A dated file such as "2026-11 SKAO slide deck.pptx" takes the approved label off older editions of the same name on its page, but only once it's there itself. The old files stay attached, so nothing is deleted and the label can go back on.
+- **The slide pictures come from version 1.1.** Only the cover changes, because it now prints the version.
+- Two theme files change from 2.25.2: `page.vm` and `main.js`.
+
 ## 2.25.2 Just added and All files stay in the Hub
 
 - **Just added and All files open the Hub's own page** for each file. The page is found by its ID in the site's page tree.
