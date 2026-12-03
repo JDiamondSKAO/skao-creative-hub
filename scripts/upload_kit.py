@@ -3,6 +3,8 @@
   python3 scripts/upload_kit.py            # gather the files into release/go-live/files/<Confluence page title>/
   python3 scripts/upload_kit.py --upload   # attach them to the CRH pages (asks for your Confluence token)
   python3 scripts/upload_kit.py --upload "Partner templates" "Partner logos"   # only those pages' folders
+  CONFLUENCE_TOKEN="$(pbpaste)" python3 scripts/upload_kit.py --upload ...   # the token from the clipboard instead
+                                                                             # (then clear it: pbcopy < /dev/null)
 
 Each page folder has "approved" (downloads, which get the approved label) and "no label" (pictures the
 theme shows on the page). The files come from the local map that local test mode uses
@@ -38,6 +40,17 @@ def superseded(name, existing):
         labels = {l.get('name') for l in ((att.get('metadata') or {}).get('labels') or {}).get('results') or []}
         if 'approved' in labels: old.append(att)
     return old
+
+def confluence_token():
+    """CONFLUENCE_TOKEN, or asked for in the terminal, without the spaces, line breaks and invisible characters
+    that copying and pasting can add (a line break would stop the request going out at all)."""
+    raw = os.environ.get('CONFLUENCE_TOKEN') or getpass.getpass('Confluence personal access token (it will not show): ')
+    return re.sub(r'\x1b\[20[01]~|[\s​-‍⁠﻿\x00-\x1f\x7f]', '', raw or '') or sys.exit('No token given.')
+
+def reason(e):
+    """Confluence's own message for a failed request, if it sent one."""
+    try: return json.loads(e.read() or b'{}').get('message') or e.reason
+    except Exception: return e.reason
 
 def gather():
     spec = json.loads((ROOT / 'dev' / 'brandbank-map.json').read_text())
@@ -78,13 +91,26 @@ def upload():
     if not KIT.exists(): sys.exit('Run python3 scripts/upload_kit.py first, to gather the files.')
     base = os.environ.get('CONFLUENCE_BASE', 'https://confluence.skatelescope.org').rstrip('/')
     # Asked for here, so the token never sits in the shell history (CONFLUENCE_TOKEN works too).
-    token = os.environ.get('CONFLUENCE_TOKEN') or getpass.getpass('Confluence personal access token (it will not show): ').strip() or sys.exit('No token given.')
+    token = confluence_token()
     head = {'Authorization': f'Bearer {token}', 'X-Atlassian-Token': 'nocheck', 'Accept': 'application/json'}
     get = lambda path: json.loads(http('GET', base + path, head)[1])
+    # Check the token first. Confluence treats a token it doesn't accept as a signed-out visitor, who can't
+    # see the space, so every page would otherwise come back as "not found".
+    try:
+        me = get('/rest/api/user/current')
+    except HTTPError as e:
+        me = {'type': 'anonymous'}
+    if me.get('type') == 'anonymous' or not (me.get('username') or me.get('userKey')):
+        sys.exit("Confluence didn't accept that token, so nothing was uploaded. Check you copied all of it, or make a "
+                 'new one in Confluence: your profile picture, Settings, Personal Access Tokens.')
+    print('Signed in to Confluence.')
     only = [a for a in sys.argv[1:] if not a.startswith('--')]
     done = failed = skipped = retired = 0
     for folder in sorted(p for p in KIT.iterdir() if p.is_dir() and (not only or p.name in only)):
-        found = get('/rest/api/content?' + urlencode({'spaceKey': SPACE, 'title': folder.name, 'type': 'page'})).get('results', [])
+        try:
+            found = get('/rest/api/content?' + urlencode({'spaceKey': SPACE, 'title': folder.name, 'type': 'page'})).get('results', [])
+        except HTTPError as e:
+            sys.exit(f'Confluence couldn\'t look up "{folder.name}" ({e.code}: {reason(e)}). Check your account can open the {SPACE} space.')
         if not found:
             print(f'No page called "{folder.name}" in {SPACE} yet. Create it, then run this again.'); continue
         page = found[0]['id']
