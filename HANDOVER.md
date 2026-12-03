@@ -6,12 +6,9 @@ Updated 3 December 2026, for whoever picks this up next, whether a person or ano
 
 ## Where things stand
 
-- **Live.** Theme **2.25.2** runs on the Scroll Viewport site for the Confluence space `CRH`. It was uploaded and checked on 26 November. Branch `main` holds the latest release, and each release is tagged.
-- **2.25.3 is packaged and waiting to go up.** It puts version 1.1 of the SKAO slide deck on Slide deck and template.
-  1. Upload the theme files `page.vm` and `main.js` from `release/go-live/theme/`.
-  2. Run `python3 scripts/upload_kit.py --upload "Slide deck and template"`. It attaches "2026-11 SKAO slide deck.pptx" with the approved label, and the new cover picture. Then it takes the approved label off "2026-10 SKAO slide deck.pptx", which stays attached.
-     - It asks for your Confluence token. If pasting into the hidden prompt is awkward, copy the token and run `CONFLUENCE_TOKEN="$(pbpaste)" python3 scripts/upload_kit.py --upload "Slide deck and template"`, then clear the clipboard with `pbcopy < /dev/null`.
-     - It checks the token before anything else. If Confluence doesn't accept it, it says so and uploads nothing.
+- **Live.** Theme **2.25.3** runs on the Scroll Viewport site for the Confluence space `CRH`. It was uploaded and checked on 3 December, with version 1.1 of the SKAO slide deck attached to Slide deck and template. Branch `main` holds the latest release, and each release is tagged.
+- **2.26.0 is packaged and waiting to go up.** It simplifies Slide deck and template: the slide deck leads in its own panel, then the blank template's six versions, then Good to know. Upload the theme files `page.vm`, `main.js` and `style.css` from `release/go-live/theme/`. No files need uploading to Confluence.
+- **Uploading files** (`upload_kit.py --upload`) asks for your Confluence token. If pasting into the hidden prompt is awkward, copy the token and run `CONFLUENCE_TOKEN="$(pbpaste)" python3 scripts/upload_kit.py --upload "<page>"`, then clear the clipboard with `pbcopy < /dev/null`. It checks the token before anything else. If Confluence doesn't accept it, it says so and uploads nothing.
 - **Confluence is set up.** The Hub's own text is in its pages, the newer pages exist (Partner templates, Partner logos, Construction overview, Share your presentation) and the page tree follows the Hub's sections. Pages the Hub no longer uses were moved to the space trash with `confluence_cleanup.py`, and the Events pages went with them. These scripts were run on 21 October, and `confluence_text.py` again on 26 November.
   - The second run gave three pages their Hub names: Approved slide decks, Slide deck and template, and Partner logos.
   - Pages that list files now show Confluence's own list of the approved files.

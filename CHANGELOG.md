@@ -1,5 +1,14 @@
 # Changes
 
+## 2.26.0 Slide deck and template, simplified
+
+- **The SKAO slide deck leads.** It has one panel of its own at the top of the page: its cover as a small stack of slides, what it is, its version, the download button, and a note on where its facts come from (with a link to Construction overview for this month's construction figures).
+- **The blank template follows**, with a picture of it beside its six classification versions. The old "Two ways to start" card that only pointed down to the list has gone.
+- **Less to read.** The slide-by-slide "What's in the slide deck" grid and the "How to use it" steps are gone. The deck's own Start here slides cover how to use it. The page is about half as tall.
+- **Good to know** stays as it was.
+- Only the deck cover and the blank template pictures are made now (`slidekit.PICTURES`). The other ten deck pictures stay attached in Confluence but aren't shown.
+- Three theme files change from 2.25.3: `page.vm`, `main.js` and `style.css`. Confluence's own view of the page catches up the next time `confluence_text.py --apply` runs.
+
 ## 2.25.3 The SKAO slide deck, version 1.1
 
 - **Slide deck and template shows version 1.1.** The slide deck now has its own version, printed on its cover, so Good to know gives the two apart: slide deck 1.1 (November 2026), templates 1.0 (October 2026). The deck's card leads with its version too.

@@ -891,7 +891,7 @@ document.addEventListener("DOMContentLoaded", () => {
         .sort((x, y) => edition(y) - edition(x) || uploaded(y) - uploaded(x))[0];
       const href = f && safeLink(ctx + (f._links?.download || ""));
       if (!href) return;
-      const card = a.closest(".start-card, .content-body") || document, bytes = size(f.extensions?.fileSize);
+      const card = a.closest(".deck-hero, .content-body") || document, bytes = size(f.extensions?.fileSize);
       a.href = href; a.setAttribute("download", ""); a.title = String(f.title); a.hidden = false;
       a.setAttribute("aria-label", a.textContent.trim() + (bytes ? ", " + bytes : ""));
       card.querySelector("[data-file-pending]")?.remove();

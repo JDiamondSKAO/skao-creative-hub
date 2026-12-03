@@ -259,18 +259,19 @@ const wait=()=>new Promise(r=>setTimeout(r,10));
  const fact=k=>{const el=tq(`[data-fact="${k}"]`);return el.hidden?'':el.querySelector('dd').textContent;};
  assert.deepEqual(['version','updated','approved'].map(fact),['Version 3','12 March 2026','Communications'],'release details come from the approved files');lst.window.close();
  pass('Approved attachments become downloads and clear on-request markers; only same-site links are shown');
- // Slide deck and template: two ways to start, the deck's contents, the versions and how to use them.
+ // Slide deck and template: the slide deck leads in its own panel, then the blank template's versions, then Good to know.
  const stp=read('standard-template.html');
  assert(!stp.querySelector('.asset-panel, .availability-note'),'a designed page, not a resource card');
- assert.deepEqual([...stp.querySelectorAll('.start-card h3')].map(h=>h.textContent),['SKAO slide deck','Blank template']);
+ assert.deepEqual([...stp.querySelectorAll('.template-page > section h2')].map(h=>h.textContent),['SKAO slide deck','Blank template','Good to know'],'the slide deck first, then the blank template, then Good to know');
  assert.equal(stp.querySelector('.page-head h1').textContent,'Slide deck and template');
+ assert(stp.querySelector('section.deck-hero#slide-deck [data-kit-image="deck-cover"]'),'the slide deck panel shows its cover');
  assert(stp.querySelector('#slide-deck [data-file-button="slide deck"][hidden]')&&stp.querySelector('#slide-deck [data-file-pending]'),'the deck button waits for the file');
- assert.equal(stp.querySelector('#blank-template a.button').getAttribute('href'),'#choose-version');
- assert.deepEqual([...stp.querySelectorAll('.contents-item em')].map(e=>e.textContent),['01','02','03','04','05','06','07']);
- assert.equal(stp.querySelectorAll('.contents-item [data-kit-image]').length,10);
+ assert(stp.querySelector('#slide-deck .deck-hero-note a[href="site-progress.html"]'),'the facts note points to Construction overview for this month’s figures');
+ assert(stp.querySelector('#blank-template > [data-kit-image="deck-template"]'),'the blank template shows a picture of itself beside its versions');
+ assert.equal(stp.querySelectorAll('[data-kit-image]').length,2,'two pictures: the deck cover and the blank template');
+ assert(!stp.querySelector('.contents-item, .use-steps, .start-card'),'no slide-by-slide contents, how-to steps or second card');
  assert(stp.querySelector('.template-page[data-kit][data-no-toc]'),'one picture box, no contents rail');
  assert.equal(stp.querySelectorAll('#choose-version [data-downloads-slot] .variant-list li').length,6);
- assert.equal(stp.querySelectorAll('.use-steps li').length,5);
  assert.match(stp.querySelector('#slide-deck .start-meta li').textContent,/^Version \d+\.\d+$/,'the deck card leads with its version');
  const stVer=[...stp.querySelectorAll('.know-grid > div')].find(d=>d.querySelector('dt').textContent==='Versions');
  assert(stVer&&/Slide deck \d+\.\d+ \(\w+ \d{4}\), templates \d+\.\d+ \(\w+ \d{4}\)\./.test(stVer.textContent),'Good to know gives the deck and template versions apart');
