@@ -489,6 +489,17 @@ document.addEventListener("DOMContentLoaded", () => {
         const decks = await Promise.all(sitePages.map((id) => attachmentsOf(id, ctx).then((fs) => fs.filter((f) => !/^canto-|^site-photo\.|\.json$/i.test(String(f.title || ""))).map((f) => ({ ...f, container: { id } }))).catch(() => [])));
         const seen = new Set();
         rows = [...approved.map((f) => toRow(f, false)), ...decks.flat().map((f) => toRow(f, true))].filter((r) => r && !seen.has(r.href) && seen.add(r.href));
+        // Files tagged "Hub feature" in Canto join them under Photos and video, each opening in the Staff Resources
+        // Portal (the Canto sync lists them in its manifest as "new", with their album).
+        if (box.dataset.cantoPage) {
+          const m = await cantoManifest(ctx, box.dataset.cantoPage).catch(() => null);
+          (Array.isArray(m?.new) ? m.new : []).filter((n) => CANTO_LINK.test(String(n?.href || ""))).forEach((n) => rows.push({
+            href: String(n.href), name: String(n.title || "Untitled"), title: String(n.title || ""), external: true,
+            ext: (String(n.ext || "").replace(/[^a-z0-9]/gi, "").slice(0, 4) || (n.kind === "video" ? "mp4" : "file")).toLowerCase(),
+            when: Date.parse(n.when || "") || 0, updated: false, size: 0, type: "media", page: String(n.album || "Staff Resources Portal"), order: 0,
+            pageHref: CANTO_LINK.test(String(n.albumHref || "")) ? String(n.albumHref) : String(n.href), downloads: false,
+          }));
+        }
       } catch (e) {
         note(e.message === "401" || e.message === "403" ? "Sign in to Confluence to see the files." : "The files could not be loaded.");
         return;
@@ -529,6 +540,7 @@ document.addEventListener("DOMContentLoaded", () => {
           const block = document.createElement("div"); block.className = "feed-page";
           const ph = document.createElement("h3"), first = files[0], name = document.createElement(first.pageHref ? "a" : "span"), n = document.createElement("span");
           name.textContent = page; if (first.pageHref) name.href = first.pageHref + (first.downloads ? "#downloads" : "");
+          if (first.external && first.pageHref) { name.target = "_blank"; name.rel = "noopener"; name.append(" ↗"); }
           n.textContent = files.length + (files.length === 1 ? " file" : " files"); ph.append(name, n);
           const ul = document.createElement("ul"); ul.className = "feed-list";
           const fold = files.length > 6;
@@ -556,14 +568,21 @@ document.addEventListener("DOMContentLoaded", () => {
       const where = document.createElement("span"); where.className = "feed-where";
       const page = document.createElement(r.pageHref ? "a" : "span"); page.textContent = r.page || "Creative Hub";
       if (r.pageHref) page.href = r.pageHref + (r.downloads ? "#downloads" : "");
+      if (r.external && r.pageHref) { page.target = "_blank"; page.rel = "noopener"; page.append(" ↗"); }
       where.append(page);
       if (sections.has(r.type)) { const s2 = document.createElement("span"); s2.className = "feed-section"; s2.textContent = sections.get(r.type); where.append(s2); }
       text.append(name, where);
       const when = document.createElement("span"); when.className = "feed-when"; when.textContent = r.when ? (r.updated ? "Updated " : "Added ") + day(r.when) : "";
       const get = document.createElement("a"); get.className = "dl-file";
-      if (r.href) { get.href = r.href; get.setAttribute("download", ""); get.title = r.title; } else get.setAttribute("aria-disabled", "true");
-      get.setAttribute("aria-label", `Download ${r.name}, ${r.ext.toUpperCase()}${size(r.size) ? ", " + size(r.size) : ""}`);
-      const b = document.createElement("b"); b.textContent = "Download"; const small = document.createElement("small"); small.textContent = size(r.size);
+      if (r.external) {
+        // A file in Canto opens in the Staff Resources Portal, in a new tab, rather than downloading from here.
+        get.href = r.href; get.target = "_blank"; get.rel = "noopener"; get.classList.add("is-external");
+        get.setAttribute("aria-label", `Open ${r.name} in the Staff Resources Portal (opens in a new tab)`);
+      } else {
+        if (r.href) { get.href = r.href; get.setAttribute("download", ""); get.title = r.title; } else get.setAttribute("aria-disabled", "true");
+        get.setAttribute("aria-label", `Download ${r.name}, ${r.ext.toUpperCase()}${size(r.size) ? ", " + size(r.size) : ""}`);
+      }
+      const b = document.createElement("b"); b.textContent = r.external ? "Open" : "Download"; const small = document.createElement("small"); small.textContent = r.external ? "Canto" : size(r.size);  // where it opens, in the slot a download gives its size
       get.append(b, small);
       if (inBatch) li.append(badge, name, get); else li.append(badge, text, when, get);
       if (preview && !inBatch) { const tag = document.createElement("span"); tag.className = "example-tag"; tag.textContent = "Example"; name.append(tag); }
@@ -1014,7 +1033,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const KEYS = { speaker: "speaker", speakers: "speaker", presenter: "speaker", by: "speaker", "made by": "made", author: "made", owner: "made", event: "event", audience: "audience", slides: "slides", classification: "classification", topic: "topic", title: "title", date: "date" };
     const details = (comment) => {
       const out = {};
-      String(comment || "").split(/\n|\s+[·|]\s+|\s*;\s*/).forEach((part) => { const m = part.match(/^\s*([a-z ]+?)\s*:\s*(.+?)\s*$/i); if (m && KEYS[m[1].toLowerCase()]) out[KEYS[m[1].toLowerCase()]] = m[2]; });
+      // "Â·" is a middle dot that reached Confluence in the wrong encoding; read it as the dot it was meant to be.
+      String(comment || "").replace(/Â·/g, "·").split(/\n|\s+[·|]\s+|\s*;\s*/).forEach((part) => { const m = part.match(/^\s*([a-z ]+?)\s*:\s*(.+?)\s*$/i); if (m && KEYS[m[1].toLowerCase()]) out[KEYS[m[1].toLowerCase()]] = m[2]; });
       return out;
     };
     const CLASSES = ["Strictly Confidential", "Confidential", "For Project Use", "SKAO Staff Only", "Staff Resources", "Unrestricted"];
@@ -1038,7 +1058,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const id = String(f.id || "").replace(/^att/, "");
       return { title, href, name, when, added, topic, ext, info, id, size: f.extensions?.fileSize, updated: Number(f.version?.number) > 1, by: f.version?.by?.displayName || "",
         classification: info.classification || CLASSES.find((c) => new RegExp("(^|[\\s_-])" + c.replace(/ /g, "[\\s_-]+") + "($|[\\s_.-])", "i").test(base)) || "",
-        cover: covers.get(baseOf(title)) || "", preview: !preview && id && pageId ? location.pathname + "?preview=/" + encodeURIComponent(pageId) + "/" + encodeURIComponent(id) + "/" + encodeURIComponent(title) : "" };
+        cover: covers.get(baseOf(title)) || "" };
     }).filter(Boolean);
     if (!decks.length) { note("No approved decks yet. They appear here as soon as Communications approves them."); return; }
     const toneOf = (topic) => TONES[(topics.indexOf(topic) + TONES.length) % TONES.length] || TONES[TONES.length - 1];
@@ -1048,12 +1068,11 @@ document.addEventListener("DOMContentLoaded", () => {
       const li = document.createElement("li"); li.className = "deck"; li.dataset.topic = d.topic; li.style.setProperty("--c", toneOf(d.topic));
       const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
       // The cover: the picture attached under the deck's own name, or a title slide in the topic's colour.
-      const cover = make(d.preview ? "a" : "div", "deck-cover");
-      if (d.preview) { cover.href = d.preview; cover.setAttribute("aria-label", "Preview " + d.name); }
+      // (No preview: Confluence can't preview large decks, so the card offers the download only.)
+      const cover = make("div", "deck-cover");
       const slide = make("span", "deck-slide"); slide.setAttribute("aria-hidden", "true");
       slide.append(make("small", "", "SKA Observatory"), make("i"), make("i")); cover.append(slide);
       if (d.cover) { const img = new Image(); img.alt = ""; img.decoding = "async"; img.loading = "lazy"; img.onload = () => cover.classList.add("has-image"); img.src = d.cover; cover.append(img); }
-      if (d.preview) cover.append(make("span", "deck-peek", "Preview"));
       // What the talk is: its topic, its title, then where and when it was given.
       const body = make("div", "deck-body"), kicker = make("p", "deck-kicker");
       kicker.append(make("span", "deck-topic", d.topic));
@@ -1061,16 +1080,24 @@ document.addEventListener("DOMContentLoaded", () => {
       body.append(kicker, make("h3", "deck-title", d.name));
       const where = [d.info.event, d.when ? month(d.when) : ""].filter(Boolean).join(" · ");
       if (where) body.append(make("p", "deck-event", where));
-      // Who gave it, who it was for, who made it and who may see it, always in that order.
+      // Who gave it, who it was for and who made it, always in that order. A speaker's role, after the first
+      // comma ("Dr Example Speaker, Director-General"), sits under their name.
       const facts = make("dl", "deck-facts");
-      const fact = (label, value, cls) => { if (!value) return; const div = make("div", cls); div.append(make("dt", "", label), make("dd", "", value)); facts.append(div); };
-      fact("Speaker", d.info.speaker); fact("Audience", d.info.audience); fact("Made by", d.info.made); fact("Classification", d.classification, "is-class");
+      const fact = (label, value) => {
+        if (!value) return;
+        const div = make("div"), dd = make("dd"), parts = String(value).split(/,\s*/), role = label === "Speaker" && parts.length > 1;
+        dd.append(make("span", "deck-who", role ? parts[0] : value));
+        if (role) dd.append(make("span", "deck-role", parts.slice(1).join(", ")));
+        div.append(make("dt", "", label), dd); facts.append(div);
+      };
+      fact("Speaker", d.info.speaker); fact("Audience", d.info.audience); fact("Made by", d.info.made);
       if (facts.children.length) body.append(facts);
-      // The file and what you can do with it, in a strip along the bottom of every card.
+      // The file and what you can do with it, in a strip along the bottom of every card: the type and size, who may
+      // see it (its classification, as a quiet label) and when it was added.
       const foot = make("div", "deck-foot"), file = make("p", "deck-file"), actions = make("div", "deck-actions");
       file.append(make("strong", "", [KINDS[d.ext] || d.ext.toUpperCase(), size(d.size)].filter(Boolean).join(" · ")));
+      if (d.classification) file.append(make("span", "deck-class", d.classification));
       if (d.added) file.append(make("span", "", (d.updated ? "Updated " : "Added ") + fmt(d.added)));
-      if (d.preview) { const pv = make("a", "button secondary deck-preview", "Preview"); pv.href = d.preview; pv.setAttribute("aria-label", `Preview ${d.name} in Confluence`); actions.append(pv); }
       const get = make("a", "button deck-download", "Download");
       if (d.href) { get.href = d.href; get.setAttribute("download", ""); get.title = d.title; } else get.setAttribute("aria-disabled", "true");
       get.setAttribute("aria-label", `Download ${d.name}, ${KINDS[d.ext] || d.ext.toUpperCase()}${size(d.size) ? ", " + size(d.size) : ""}`);
@@ -1399,7 +1426,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const asset = (a) => {
       const src = typeof a?.src === "string" && a.src.startsWith("/download/attachments/") ? safeLink(ctx + a.src) : null;
       const href = typeof a?.href === "string" && CANTO.test(a.href) ? a.href : null;
-      return src && href ? { src, href, title: String(a.title || "Untitled"), alt: String(a.alt || a.title || ""), credit: String(a.credit || ""), video: a.kind === "video", w: Number(a.width) || 0, h: Number(a.height) || 0 } : null;
+      return src && href ? { src, href, title: String(a.title || "Untitled"), alt: String(a.alt || a.title || ""), credit: String(a.credit || ""), note: String(a.note || "").slice(0, 40), video: a.kind === "video", w: Number(a.width) || 0, h: Number(a.height) || 0 } : null;
     };
     const albums = (Array.isArray(manifest?.albums) ? manifest.albums : []).map((al) => ({
       name: String(al.name || "Album"), path: String(al.path || al.name || "Album"), count: Number(al.count) || 0,
@@ -1419,7 +1446,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const SHOW_MAX = 24;
     const slideshow = (slot, list) => {
       const stage = slot.querySelector(".show-stage"), ul = slot.querySelector(".show-slides"), dots = slot.querySelector(".show-dots");
-      const play = slot.querySelector(".show-play"), items = list.slice(0, SHOW_MAX);
+      const play = slot.querySelector(".show-play"), items = list.slice(0, SHOW_MAX), onlyVideo = slot.dataset.cantoKind === "video";
       let at = 0, timer = null, paused = reducedMotion.matches || items.length < 2;
       const slides = items.map((a, i) => {
         const li = document.createElement("li"), img = document.createElement("img"), cap = document.createElement("p");
@@ -1430,13 +1457,24 @@ document.addEventListener("DOMContentLoaded", () => {
         if (a.w && a.h) { img.width = a.w; img.height = a.h; }
         cap.className = "show-caption";
         const t = document.createElement("strong"); t.textContent = a.title; cap.append(t);
-        if (a.video) { const v = document.createElement("span"); v.className = "show-kind"; v.textContent = "Video"; cap.prepend(v); }
+        // Labels above the title: "Video" where photos and videos mix, and any classification (for example "For project use only").
+        const tags = [a.video && !onlyVideo ? "Video" : "", a.note].filter(Boolean);
+        if (tags.length) { const row = document.createElement("span"); row.className = "show-tags"; tags.forEach((t) => { const v = document.createElement("span"); v.className = "show-kind"; v.textContent = t; row.append(v); }); cap.prepend(row); }
         if (a.credit) { const c = document.createElement("small"); c.textContent = /^(©|\(c\)|credit)/i.test(a.credit) ? a.credit : "© " + a.credit; cap.append(c); }
         li.append(img, cap); return li;
       });
       ul.replaceChildren(...slides);
+      // Videos: the caption sits under the whole frame, clear of a film's own titles and lower thirds.
+      // Each slide keeps its caption for screen readers; this line repeats the current one for the eye.
+      // The buttons move beside it too, so nothing covers the picture.
+      let now = slot.querySelector(".show-now");
+      if (onlyVideo && !now) {
+        const under = document.createElement("div"); under.className = "show-under";
+        now = document.createElement("div"); now.className = "show-now"; now.setAttribute("aria-hidden", "true");
+        under.append(now, slot.querySelector(".show-controls")); stage.after(under);
+      }
       const marks = items.map((a, i) => {
-        const b = document.createElement("button"); b.type = "button"; b.setAttribute("aria-label", `Show image ${i + 1}: ${a.title}`);
+        const b = document.createElement("button"); b.type = "button"; b.setAttribute("aria-label", `Show ${a.video ? "video" : "image"} ${i + 1}: ${a.title}`);
         b.addEventListener("click", () => { show(i); stop(true); }); return b;
       });
       dots.replaceChildren(...marks); dots.hidden = items.length < 2;
@@ -1445,6 +1483,7 @@ document.addEventListener("DOMContentLoaded", () => {
         at = (i + items.length) % items.length;
         slides.forEach((li, n) => { const on = n === at; li.classList.toggle("is-on", on); li.setAttribute("aria-hidden", String(!on)); });
         marks.forEach((b, n) => b.setAttribute("aria-current", n === at ? "true" : "false"));
+        if (onlyVideo && now) now.replaceChildren(...[...slides[at].querySelector(".show-caption").children].map((e) => e.cloneNode(true)));
         [at, (at + 1) % items.length].forEach((n) => { const img = slides[n].querySelector("img"); if (img.dataset.src) { img.src = img.dataset.src; delete img.dataset.src; } });
       }
       const tick = () => { clearTimeout(timer); if (!paused && !hold) timer = setTimeout(() => { show(at + 1); tick(); }, 5200); };
@@ -1491,8 +1530,13 @@ document.addEventListener("DOMContentLoaded", () => {
         take(false); if (all.length < 8) take(true);
         list = all; href = folderHref;
       } else {
-        const al = matches[0];
-        list = matches.flatMap((m) => m.assets.filter((a) => !a.video)).concat(matches.flatMap((m) => m.assets.filter((a) => a.video)));
+        const al = matches[0], seen = new Set(), once = (a) => !seen.has(a.src) && seen.add(a.src);
+        if (slot.dataset.cantoKind === "video") {
+          // Video and animation: one from each collection in turn (films, booth videos, animations), so the mix shows.
+          const pools = matches.map((m) => m.assets.filter((a) => a.video));
+          list = [];
+          for (let i = 0; pools.some((p) => p[i]); i++) pools.forEach((p) => { if (p[i] && once(p[i])) list.push(p[i]); });
+        } else list = matches.flatMap((m) => m.assets.filter((a) => !a.video)).concat(matches.flatMap((m) => m.assets.filter((a) => a.video))).filter(once);
         href = (matches.length === 1 && al.href) || folderHref;
         const h = slot.querySelector("h2"); if (h && matches.length === 1) h.textContent = "In the staff media library: " + al.path;
       }
@@ -1528,7 +1572,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (days < 7) return days + " days ago";
       try { return new Intl.DateTimeFormat("en-GB", d.getFullYear() === new Date().getFullYear() ? { day: "numeric", month: "short" } : { day: "numeric", month: "short", year: "numeric" }).format(d); } catch { return ""; }
     };
-    const fileName = (t) => t.replace(/\.[a-z0-9]+$/i, "").replace(/_+/g, " ").replace(/\s*\+\s*/g, " + ").replace(/\s+/g, " ").trim();
+    const fileName = (t) => t.replace(/\.[a-z0-9]+$/i, "").replace(/^\d{4}-\d{2}\s+(?=\S)/, "").replace(/_+/g, " ").replace(/\s*\+\s*/g, " + ").replace(/\s+/g, " ").trim();
     const stripItems = (rows, example) => {
       const pages = new Map();
       rows.forEach((r) => { const k = r.pageHref || r.pageTitle || r.title; if (!pages.has(k)) pages.set(k, []); pages.get(k).push(r); });

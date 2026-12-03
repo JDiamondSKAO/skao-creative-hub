@@ -1,5 +1,27 @@
 # Changes
 
+## 2.28.0 Tidier slide decks and a proper video slideshow
+
+- **Approved slide decks, tidied.**
+  - Every deck card is the same height, with its download bar along the bottom and the same size cover. The SKAO slide deck banner at the top lines up with them.
+  - The details read as a short list: the speaker, with their role underneath, then the audience and who made it. The topic sits above the title, with the event and month under it.
+  - The classification shows as a small label beside the file type and size.
+  - Preview is gone. Confluence couldn't preview the larger decks, so each card offers the download.
+  - Details saved with a garbled "Â·", as the ICRI deck's were, read correctly.
+  - The intro is shorter: find a deck by topic, event or speaker, then download it.
+- **All files lists the Canto files** from Just added, under Photos and video, grouped by album. They open in the Staff Resources Portal in a new tab: the button says "Open" and "Canto" where a download gives its size.
+- **Just added leaves the month off deck names**: "Green Generation, ICRI 2026" rather than "2026-12 Green Generation, ICRI 2026".
+- **Video and animation has a proper video slideshow.**
+  - It shows the films, the booth videos and now the animations, one from each in turn, and only videos.
+  - Each video shows once, in its best version: the 1080p end-of-year film, without its 720p copy and social reel. Portrait and square videos stay out of the 16:9 frame.
+  - Titles are the names Comms gave the files, tidied: "SKA_LOW_ANIMATION_4K_no_sound" reads "SKA-Low animation" and "(subs) (1)" reads "(with subtitles)". A year in a name no longer swaps it for the start of the description.
+  - The whole frame shows, still, with the title, credit and any classification (for example "For project use only") underneath and the buttons beside them, so nothing covers a film's own titles.
+  - A video whose Canto poster is a blank opening frame, like the event trailer's, gets the liveliest of five frames from the video instead.
+- **Photo titles** in the slideshows lose their closing full stops and are cut at a natural break rather than mid-phrase.
+- **`add_deck.py`** writes a deck's details as JSON, so "·" and accented names arrive intact, and checks they did. `--details-only` changes the details of a deck already on the page without sending it again, and mends garbled ones.
+- **The Canto sync** uses `ffmpeg` for the poster frames. Without it, Canto's own posters stay. Refresh and publish the snapshot after uploading the theme.
+- Three theme files change: `page.vm`, `main.js` and `style.css`.
+
 ## 2.27.1 Sustainability, a topic for slide decks
 
 - **Approved slide decks has a Sustainability topic**, in teal, for talks about sustainability, climate, carbon or the green economy. A deck can also name its topic in its details ("Topic: Sustainability").

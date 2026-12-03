@@ -17,6 +17,9 @@ against SKAO's Canto showed (September 2026):
   url.preview + '/{size}' returns Canto's large preview instead, about 2050 px on the
   long side for any size above 800, so that is fetched first.
 Albums are grouped into collections by path (e.g. "Image bank - Staff/SKA-Low").
+Videos (December 2026): each shows once, in its best version (landscape, not a social cut, subtitled, sharpest),
+under its tidied file name. A video whose Canto poster is a blank opening frame gets the liveliest of a few frames
+from the video itself (needs ffmpeg; without it Canto's poster stays).
 
 Environment
   CANTO_DOMAIN        subdomain, e.g. "skao"
@@ -34,7 +37,7 @@ Environment
                       listed in the manifest as "new": the homepage's Just added shows them beside the Hub's own files.
   CANTO_POOL          newest assets considered per album (default 100)
   CANTO_GROUP_DEPTH   path levels below the folder that define a collection (default 3)
-  CANTO_ORDER         collections to list first, comma-separated (default "SKA-Low,SKA-Mid,Hero shots")
+  CANTO_ORDER         collections to list first, comma-separated (default "SKA-Low,SKA-Mid,Hero shots,Promo videos")
   CANTO_OAUTH_URL     token endpoint, default https://oauth.canto.global/oauth/api/oauth2/token
   CANTO_MIN_ASSETS    leave out collections with fewer images or videos than this (default 3)
   CONFLUENCE_BASE     e.g. https://confluence.skatelescope.org
@@ -55,7 +58,8 @@ from urllib.parse import quote, urlencode
 from urllib.request import Request, HTTPRedirectHandler, HTTPSHandler, build_opener
 from urllib.parse import urlsplit
 from urllib.error import HTTPError, URLError
-import getpass, io, json, os, re, ssl, sys, time, uuid
+from statistics import fmean, pstdev
+import getpass, io, json, os, re, shutil, ssl, subprocess, sys, tempfile, time, uuid
 
 MANIFEST = 'canto-showcase.json'
 THUMB_PREFIX = 'canto-'
@@ -149,6 +153,19 @@ class Canto:
                 continue
         return None
 
+    def video_bytes(self, asset):
+        """The video, to take a poster frame from: the original when it's under MAX_ORIGINAL, else Canto's playback preview."""
+        urls, size = asset.get('url') or {}, int(asset.get('size') or 0)
+        tries = ([urls['download']] if urls.get('download') and 0 < size <= MAX_ORIGINAL else []) + [urls[k] for k in ('directUrlPreviewPlay', 'play') if urls.get(k)]
+        self._auth()
+        for url in tries:
+            try:
+                _, raw, _ = http('GET', url, {'Authorization': f'Bearer {self.token}'})
+                if raw: return raw
+            except (HTTPError, URLError):
+                continue
+        return None
+
 # ---------- Selection and manifest (pure, covered by --self-test) ----------
 
 def norm(path): return '/'.join(p.strip().lower() for p in str(path or '').split('/') if p.strip())
@@ -211,6 +228,12 @@ BLOCKED = re.compile(r'heritage review|cultural review|waiting on|pending|do not
 STRONG = re.compile(r'aerial|drone|panorama|dish|antenna|station|cluster|telescope|milky way|night sky|sunset|sunrise|dusk|dawn|emu in the sky|artist impression|composite', re.I)
 WEAK = re.compile(r'vehicle|ambulance|car park|office|meeting|screenshot|poster|document|logo|signage|toilet|kitchen|desk', re.I)
 CAMERA_NAME = re.compile(r'^(dji|img|dsc|dscf|gopr|mvi|pxl|p\d{7}|_mg|mg|screenshot|untitled|\d)[\s_\-]*\d*', re.I)
+# File-name words that say how a file was made or labelled, not what it shows. They come out of titles.
+CLASSIFICATION = re.compile(r'\b(?:for\s+)?(?:project|internal)\s+use\s+only\b', re.I)
+TECH_WORDS = re.compile(r'\(\d{1,2}\)|\b(?:\d{3,4}p|[2-8]k|uhd|fhd|\d{2,3}\s?fps|h\.?26[45]|prores|no[\s-]*(?:sound|audio)|\d{1,2}x\d{1,2}|v\d{1,3})\b|(?-i:\b(?:FINAL|HD)\b)', re.I)
+NO_SUBS = re.compile(r'\(?\bno[\s-]*(?:subs|subtitles)\b\)?', re.I)
+SUBTITLED = re.compile(r'\(?\b(?:with\s+)?(?:subs|subtitles|subtitled)\b\)?', re.I)
+ACRONYMS = {w.lower(): w for w in ('SKA', 'SKAO', 'SKA-Low', 'SKA-Mid', 'MeerKAT', 'ICRI', 'CSIRO', 'SARAO', 'UK', 'VR', 'HQ', 'G20', 'BSBF')}
 
 def terms_of(asset):
     return [str(t).strip() for t in (asset.get('tag') or []) + (asset.get('keyword') or []) if str(t).strip()]
@@ -247,7 +270,8 @@ def eligible(asset, video_ok=False):
     if kind not in ('image', 'video') or (kind == 'video' and not video_ok): return False
     if str(asset.get('approvalStatus', 'Approved')).lower() != 'approved': return False
     if not str(asset.get('copyright') or '').strip(): return False
-    return kind == 'video' or long_side(asset) >= MIN_LONG_SIDE
+    # Videos must be landscape: the slideshow is 16:9, so social reels and VR films would show as slivers.
+    return is_landscape(asset) if kind == 'video' else long_side(asset) >= MIN_LONG_SIDE
 
 def score(asset, feature_tag, people_penalty=0):
     desc = str(asset.get('description') or '')
@@ -295,15 +319,82 @@ def pick(candidates, n, feature_tag, per_album=2, people_penalty=0, mix_subjects
         if len(chosen) >= n: break
     return chosen
 
+def clean_name(asset):
+    """Canto's file name as a title: without its extension, format and version words ("4K", "no sound", "(1)") or a
+    classification, subtitles said the same way each time, SKA-Low and SKA-Mid as the house style writes them, and
+    names in capitals in sentence case. "SKA_LOW_ANIMATION_4K_no_sound.mp4" reads "SKA-Low animation"."""
+    name = CLASSIFICATION.sub(' ', tidy_title(asset))
+    subs = bool(SUBTITLED.search(NO_SUBS.sub(' ', name)))
+    name = TECH_WORDS.sub(' ', SUBTITLED.sub(' ', NO_SUBS.sub(' ', name)))
+    name = re.sub(r'\bSKA[\s-]*(LOW|MID)\b', lambda m: 'SKA-' + m.group(1).capitalize(), name, flags=re.I)
+    name = re.sub(r'\s+', ' ', re.sub(r'\(\s*\)', ' ', name)).strip(' -–,;:')
+    name = calm_caps(name)
+    name = re.sub(r'\beoy\b', 'end of year', name, flags=re.I)
+    if name.startswith('end of year'): name = 'E' + name[1:]
+    return (name + ' (with subtitles)' if subs and name else name) or 'Untitled'
+
+def calm_caps(name):
+    """A name in capitals in sentence case, keeping acronyms: "SKA-Low ANIMATION" reads "SKA-Low animation"."""
+    letters = re.sub(r'[^A-Za-z]', '', re.sub(r'SKA-(Low|Mid)', '', name))
+    if len(letters) <= 6 or not letters.isupper(): return name
+    name = ' '.join(ACRONYMS.get(w.lower(), w.lower()) for w in name.split(' '))
+    return name[:1].upper() + name[1:]
+
+def code_like(word):
+    """A word from a code rather than a language: S8, AA05, 0786 or STN (but not a year or a known acronym)."""
+    if re.fullmatch(r'(19|20)\d\d', word) or word.lower() in ACRONYMS: return False
+    return bool(re.search(r'\d', word) or re.fullmatch(r'[A-Z]{1,3}', word))
+
+def headline(desc, limit=70):
+    """A title from a description: its first sentence, cut at a clause or a word when long, without the full stop."""
+    first = re.split(r'(?<=[.!?])\s', desc)[0].strip()
+    if len(first) > limit:
+        clause = re.split(r'(?<=\w)[,:;]\s|\s[-–]\s', first)[0].strip()
+        first = clause if 20 <= len(clause) <= limit else first[:limit - 3].rsplit(' ', 1)[0].rstrip(',;:') + '…'
+    return first[:-1] if first.endswith('.') and not re.search(r'(\.\.|\b(Dr|Mr|Mrs|Ms|Prof|St|Mt|No)\.)$', first) else first
+
 def title_for(asset):
-    """Canto's name unless it looks like a file name; then the start of the description."""
-    name = tidy_title(asset)
-    desc = re.sub(r'\s+', ' ', str(asset.get('description') or '')).strip()
-    filey = CAMERA_NAME.match(name) or len(name) < 4 or re.search(r'\d{4,}|\b[A-Z]\d{3,}\b', name) or (name.isupper() and len(name) > 6) or '_' in str(asset.get('name') or '')
-    if desc and not is_list_description(desc) and filey:
-        first = re.split(r'(?<=[.!?])\s', desc)[0]
-        return first if len(first) <= 70 else first[:67].rsplit(' ', 1)[0] + '…'
-    return name
+    """The name a file was given, unless it's a file name (DJI_0012, AA05_STN_S8, SKAO-S8-Truck-16x9); then the start
+    of its description. Videos are named by Comms, so their names are tidied and kept ("SKA_LOW_ANIMATION_4K_no_sound"
+    reads "SKA-Low animation"). Photo names are mostly camera or project codes and their descriptions are written as
+    captions, so a photo name with a long number, capitals or underscores gives way to the description."""
+    video = str(asset.get('scheme', '')).lower() == 'video'
+    name = clean_name(asset) if video else tidy_title(asset)
+    desc = re.sub(r'\s+', ' ', CLASSIFICATION.sub(' ', str(asset.get('description') or ''))).strip(' -–')
+    words = name.split()
+    filey = ((CAMERA_NAME.match(name) and not (video and re.match(r'(19|20)\d\d\b', name))) or len(name) < 4
+             or len(re.sub(r'[^A-Za-z]', '', name)) < 3 or re.search(r'\d{5,}|\b[A-Z]\d{3,}\b', name)
+             or (words and sum(map(code_like, words)) * 2 > len(words)))
+    if not video:
+        filey = filey or re.search(r'\d{4,}', name) or (name.isupper() and len(name) > 6) or '_' in str(asset.get('name') or '')
+    if desc and not is_list_description(desc) and filey: return headline(desc)
+    return calm_caps(name)
+
+# One version of each video: sizes, subtitled copies and social cuts of a film share a family.
+FAMILY_FILLER = {'a', 'an', 'the', 'of', 'and', 'with', 'subtitles', 'video', 'videos', 'film', 'animation', 'animations',
+                 'clip', 'clips', 'social', 'reel', 'version', 'edit', 'cut', 'short', 'full'}
+
+def family_key(asset):
+    """The words of a video's tidied name, less the version words, with two-figure years written out:
+    "EOY_VIDEO_25 (720p)", "EOY_VIDEO_25_SOCIAL" and "End of year video 2025 (1080p)" share one key."""
+    words = re.findall(r"[a-z0-9][a-z0-9'-]*", clean_name(asset).lower())
+    return ' '.join(sorted({'20' + w if re.fullmatch(r'\d\d', w) else w for w in words if w not in FAMILY_FILLER}))
+
+def version_rank(asset, feature_tag):
+    """Which version of a video to show: one tagged for the Hub, then landscape, not a social cut, subtitled,
+    the sharper (up to 4K), the newer."""
+    name = str(asset.get('name') or '')
+    social = re.search(r'\b(social|reel)\b', name + ' ' + str(asset.get('description') or ''), re.I)
+    return (is_featured(asset, feature_tag), is_landscape(asset), not social, bool(SUBTITLED.search(NO_SUBS.sub(' ', name))),
+            min(long_side(asset), 3840), str(asset.get('time') or ''))
+
+def best_versions(videos, feature_tag):
+    """{family key: id of the version to show}."""
+    best = {}
+    for a in videos:
+        k = family_key(a)
+        if k not in best or version_rank(a, feature_tag) > version_rank(best[k], feature_tag): best[k] = a
+    return {k: str(a.get('id')) for k, a in best.items()}
 
 def alt_for(asset):
     desc = re.sub(r'\s+', ' ', str(asset.get('description') or '')).strip()
@@ -416,6 +507,51 @@ def make_thumb(raw, width):
     buf = io.BytesIO(); im.save(buf, 'JPEG', quality=82, optimize=True, progressive=True)
     return buf.getvalue()
 
+BLANK_POSTER = 10  # brightness spread below which Canto's poster is a black, faded or flat opening frame
+POSTER_SPOTS = (0.3, 0.4, 0.5, 0.6, 0.7)  # where in a video to look for a better one
+MAX_ORIGINAL = 300 * 1024 * 1024  # bigger originals: frames come from Canto's playback preview (960 px) instead
+
+def spread(jpeg):
+    """How much brightness varies across a picture (its standard deviation, 0 to about 128)."""
+    try:
+        from PIL import Image, ImageStat
+    except ImportError:
+        return 128.0
+    return ImageStat.Stat(Image.open(io.BytesIO(jpeg)).convert('L').resize((160, 90))).stddev[0]
+
+def liveliness(jpeg):
+    """Colour, contrast and how much of the frame has something in it: higher for a frame that makes a good poster."""
+    from PIL import Image, ImageStat
+    im = Image.open(io.BytesIO(jpeg)).convert('RGB').resize((160, 90)); grey = im.convert('L')
+    px = list(im.getdata()); rg = [r - g for r, g, b in px]; yb = [(r + g) / 2 - b for r, g, b in px]
+    colour = (pstdev(rg) ** 2 + pstdev(yb) ** 2) ** .5 + .3 * (fmean(rg) ** 2 + fmean(yb) ** 2) ** .5
+    stats = [ImageStat.Stat(grey.crop((x, y, x + 10, y + 10))) for y in range(0, 90, 10) for x in range(0, 160, 10)]
+    filled = sum(1 for st in stats if st.stddev[0] > 8 or st.mean[0] > 60) / len(stats)
+    return colour + ImageStat.Stat(grey).stddev[0] / 2 + 40 * filled
+
+def frames_from(video, spots=POSTER_SPOTS):
+    """JPEG frames at the given fractions of a video's length; [] without ffmpeg and ffprobe, or if it can't be read."""
+    ffmpeg, ffprobe = shutil.which('ffmpeg'), shutil.which('ffprobe')
+    if not (video and ffmpeg and ffprobe): return []
+    with tempfile.TemporaryDirectory() as tmp:
+        src = Path(tmp) / 'video'; src.write_bytes(video)
+        try:
+            probe = subprocess.run([ffprobe, '-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', str(src)],
+                                   capture_output=True, text=True, timeout=120)
+            length = float(probe.stdout.strip())
+        except (ValueError, OSError, subprocess.SubprocessError):
+            return []
+        out = []
+        for i, at in enumerate(spots):
+            jpg = Path(tmp) / f'{i}.jpg'
+            try:
+                subprocess.run([ffmpeg, '-v', 'error', '-y', '-ss', f'{length * at:.2f}', '-i', str(src), '-frames:v', '1', '-q:v', '2', str(jpg)],
+                               capture_output=True, timeout=180)
+            except (OSError, subprocess.SubprocessError):
+                continue
+            if jpg.exists() and jpg.stat().st_size: out.append(jpg.read_bytes())
+        return out
+
 # ---------- Confluence ----------
 
 class Confluence:
@@ -471,7 +607,7 @@ def run(args):
     asset_url, album_url, folder_url = env('CANTO_ASSET_URL') or asset_url, env('CANTO_ALBUM_URL') or album_url, env('CANTO_FOLDER_URL') or folder_url
     log('Links open ' + (f'the "{portal}" portal' if portal else 'the Canto library (staff need a Canto login)'))
     pool_size, min_assets = int(env('CANTO_POOL', 100)), int(env('CANTO_MIN_ASSETS', 3))
-    preferred = [o.strip() for o in (env('CANTO_ORDER') or 'SKA-Low,SKA-Mid,Hero shots').split(',')]
+    preferred = [o.strip() for o in (env('CANTO_ORDER') or 'SKA-Low,SKA-Mid,Hero shots,Promo videos').split(',')]
     albums = select_albums(canto.albums(), folder)
     groups = collections(albums, folder, int(env('CANTO_GROUP_DEPTH', 3)), preferred)
     log(f'{len(albums)} albums under "{folder}", in {len(groups)} collections')
@@ -482,7 +618,8 @@ def run(args):
         return {'id': str(asset['id']), 'title': title_for(asset), 'alt': alt_for(asset), 'credit': str(asset.get('copyright') or '').strip(),
                 'kind': 'video' if str(asset.get('scheme', '')).lower() == 'video' else 'image', 'people': has_people(asset),
                 'width': asset.get('width'), 'height': asset.get('height'), 'thumb': thumb,
-                'src': f'/download/attachments/{page_id}/{quote(thumb)}', 'href': link(album_id, asset)}
+                'src': f'/download/attachments/{page_id}/{quote(thumb)}', 'href': link(album_id, asset),
+                **({'note': 'For project use only'} if restricted(asset) else {})}
     manifest = {'version': 2, 'generated': datetime.now(timezone.utc).isoformat(timespec='seconds'), 'source': f'Canto: {folder}', 'highlights': [], 'albums': []}
     root = next((a for a in albums if a.get('idPath')), None)
     if root:
@@ -490,14 +627,24 @@ def run(args):
         top = next((i for i, p in enumerate(parts) if p.strip().lower() == folder.split('/')[-1].strip().lower()), None)
         if top is not None and len(ids) == len(parts): manifest['href'] = folder_url.format(domain=domain, id=ids[top])
     if portal and not env('CANTO_FOLDER_URL'): manifest['href'] = link_templates(portal)[1].split('/album/')[0].format(domain=domain)
+    # One version of each video (the best of its sizes, subtitled copies and social cuts), shown in one collection only.
+    # A label such as "For project use only" on any version is carried to the one shown.
+    is_video = lambda a: str(a.get('scheme', '')).lower() == 'video'
+    videos = [a for g in groups for al in g['albums'] for a in pools[al['id']] if is_video(a) and eligible(a, True)]
+    best = best_versions(videos, feature)
+    labelled = {family_key(a) for g in groups for al in g['albums'] for a in pools[al['id']] if is_video(a) and CLASSIFICATION.search(text_of(a))}
+    restricted = lambda a: bool(CLASSIFICATION.search(text_of(a))) or (is_video(a) and family_key(a) in labelled)
+    shown_videos = set()
     sources, showcase = {}, []
     for g in groups:
         video_ok = bool(re.search(r'video|animation', g['name'], re.I))
         people_ok = bool(re.search(r'event', g['name'], re.I))
-        cands = [(a, al['id']) for al in g['albums'] for a in pools[al['id']] if eligible(a, video_ok)]
+        cands = [(a, al['id']) for al in g['albums'] for a in pools[al['id']] if eligible(a, video_ok)
+                 and (not is_video(a) or (best.get(family_key(a)) == str(a['id']) and str(a['id']) not in shown_videos))]
         cap = max(2, -(-per_album // max(1, len(g['albums']))))
         chosen = pick(cands, per_album + 4, feature, per_album=cap + 1, people_penalty=0 if people_ok else 10)  # spares for visual de-duplication
-        need = 2 if g['name'].lower() in (x.lower() for x in preferred) else min_assets
+        # Video collections are shown together on Video and animation, so a short one still counts.
+        need = 1 if video_ok and any(is_video(a) for a, _ in chosen) else 2 if g['name'].lower() in (x.lower() for x in preferred) else min_assets
         if len(chosen) < need:
             log(f'  {g["name"]}: skipped ({len(chosen)} suitable of {g["size"]})'); continue
         if not people_ok: showcase += [(a, al, g['name']) for a, al in cands]
@@ -507,7 +654,9 @@ def run(args):
             parts, ids = str(biggest.get('namePath') or '').split('/'), str(biggest.get('idPath') or '').split('/')
             idx = next((i for i, p in enumerate(parts) if p.strip() == g['key'][-1]), None)
             if idx is not None and len(ids) == len(parts): href = folder_url.format(domain=domain, id=ids[idx])
-        for asset, album_id in chosen: sources[str(asset['id'])] = asset
+        for asset, album_id in chosen:
+            sources[str(asset['id'])] = asset
+            if is_video(asset): shown_videos.add(str(asset['id']))
         manifest['albums'].append({'id': str(biggest.get('id')), 'name': g['name'], 'path': g['name'], 'count': g['size'], 'href': href,
                                    'assets': [item(a, al) for a, al in chosen], '_newest': max(str(a.get('time') or '') for a, _ in chosen)})
         log(f'  {g["name"]}: {len(chosen)} chosen of {len(cands)} suitable ({g["size"]} in {len(g["albums"])} albums)')
@@ -541,6 +690,11 @@ def run(args):
         thumb = f'{THUMB_PREFIX}{re.sub(r"[^A-Za-z0-9_-]", "", aid)}.jpg'
         if thumb in files: continue
         raw = canto.preview_bytes(asset)
+        if raw and is_video(asset) and spread(raw) < BLANK_POSTER:
+            frames = frames_from(canto.video_bytes(asset))
+            if frames:
+                raw = max(frames, key=liveliness)
+                log(f'  Poster for "{title_for(asset)}": a frame from the video, as its Canto poster is blank')
         if raw: files[thumb] = make_thumb(raw, width)
     # Drop entries whose image could not be fetched, then near-identical images (crops, re-exports, copies in other albums).
     prints = {name: fingerprint(data) for name, data in files.items()}
@@ -632,11 +786,11 @@ def self_test():
     assert dupe not in pick(other + [dupe], 5, 'Hub feature'), 'identical files appear once'
     star = ({**base, 'id': 's1', 'tag': ['hub feature'], 'description': '', 'width': 2400, 'height': 3000}, 'A')
     assert pick(burst + other + [star], 3, 'Hub feature')[0][0]['id'] == 's1', 'tagged assets come first'
-    assert title_for({'name': 'DJI_0012.JPG', 'description': 'Aerial view of SKA-Mid dishes. More text.'}) == 'Aerial view of SKA-Mid dishes.'
+    assert title_for({'name': 'DJI_0012.JPG', 'description': 'Aerial view of SKA-Mid dishes. More text.'}) == 'Aerial view of SKA-Mid dishes'
     assert title_for({'name': 'SKA-Low station at dusk.jpg'}) == 'SKA-Low station at dusk'
     assert not eligible({**base, 'description': 'WAITING ON HERITAGE REVIEW. Aerial view of the site.'}), 'uncleared wording blocks an asset'
-    assert title_for({'name': 'DFM D850 45MP June 2025 00793.jpg', 'description': 'Field Node Distribution Hub for station S10-3. Taken June 2025.'}) == 'Field Node Distribution Hub for station S10-3.'
-    assert title_for({'name': 'MID LOW DRONE COMPOSITE 2.jpg', 'description': 'SKAO Sites, Australia, Cluster, SKA-low, Station'}) == 'MID LOW DRONE COMPOSITE 2'
+    assert title_for({'name': 'DFM D850 45MP June 2025 00793.jpg', 'description': 'Field Node Distribution Hub for station S10-3. Taken June 2025.'}) == 'Field Node Distribution Hub for station S10-3'
+    assert title_for({'name': 'MID LOW DRONE COMPOSITE 2.jpg', 'description': 'SKAO Sites, Australia, Cluster, SKA-low, Station'}) == 'Mid low drone composite 2', 'names in capitals read in sentence case'
     assert alt_for({'name': 'x', 'description': 'SKAO Sites, Australia, Cluster, SKA-low, Station'}) == 'x'
     lifts = [({**base, 'id': f'l{i}', 'name': f'Big Lift {n}.jpg', 'md5': f'lift{i}'}, 'E') for i, n in enumerate([6, 45])]
     assert len(pick(lifts, 5, 'Hub feature', per_album=5)) == 1, 'numbered frames of one sequence appear once'
@@ -682,6 +836,42 @@ def self_test():
     got = [(a['id'], al['id']) for a, al in just_added(pools_, shelves, 'Hub feature', now, 90)]
     assert got == [('tr', 'A1'), ('dk', 'A2')], got
     assert ext_of(trailer) == 'mp4' and tidy_title(trailer) == 'SKAO event trailer 2026' and tidy_segment('Published videos - Staff') == 'Published videos'
+    # Videos: tidy titles, one version of each, and a better poster when Canto's is a blank frame.
+    assert clean_name({'name': 'SKA_LOW_ANIMATION_4K_no_sound.mp4'}) == 'SKA-Low animation'
+    assert clean_name({'name': 'SKA-Mid impact video (subs) (1).mp4'}) == 'SKA-Mid impact video (with subtitles)'
+    assert clean_name({'name': 'SCIENCE_MEETING_2025_v5_SUBS.mp4'}) == 'Science meeting 2025 (with subtitles)'
+    assert clean_name({'name': 'Final dish installed.jpg'}) == 'Final dish installed', 'ordinary words stay'
+    assert title_for({'scheme': 'video', 'name': 'SKAO event trailer 2026.mp4', 'description': 'A 72-second film introducing the SKAO.'}) == 'SKAO event trailer 2026', 'a year is not a file number in a video name'
+    assert title_for({'scheme': 'video', 'name': 'SKA-Mid construction 2024.mp4', 'description': 'Montage video of 2024 SKA-Mid construction activities.'}) == 'SKA-Mid construction 2024'
+    assert title_for({'name': 'SARAO G20 Visit 2025-171.jpg', 'description': 'Antennas of the MeerKAT radio telescope. More.'}) == 'Antennas of the MeerKAT radio telescope', 'photos: a numbered name gives way to the caption'
+    assert title_for({'name': 'SKAO-S8-Truck-16x9.jpg', 'description': 'SKA-Low at night shown from height.'}) == 'SKA-Low at night shown from height'
+    assert headline('This photograph shows SKAO Senior Operations Scientist Dr. Someone at work.') == 'This photograph shows SKAO Senior Operations Scientist Dr.'
+    assert title_for({'name': 'AA05_STN_S8_6.jpg', 'description': 'Station S8-6 at dusk, with the Milky Way rising over the antennas in the far distance.'}) == 'Station S8-6 at dusk', 'code names give way to the description'
+    assert headline('One Observatory operating two telescopes on three continents: the SKA-Low telescope in Australia and more.') == 'One Observatory operating two telescopes on three continents'
+    assert headline('SKA-Low telescope artist impressions.') == 'SKA-Low telescope artist impressions'
+    film = {'scheme': 'video', 'approvalStatus': 'Approved', 'copyright': 'SKAO'}
+    eoy = [{**film, 'id': 'e1', 'name': 'EOY_VIDEO_25 (720p).mp4', 'width': 1280, 'height': 720, 'description': 'FOR PROJECT USE ONLY 2025 - SKAO year in review video'},
+           {**film, 'id': 'e2', 'name': 'EOY_VIDEO_25_SOCIAL.mp4', 'width': 1080, 'height': 1920},
+           {**film, 'id': 'e3', 'name': 'End of year video 2025 (1080p).mp4', 'width': 1920, 'height': 1080}]
+    assert len({family_key(a) for a in eoy}) == 1, 'sizes and social cuts of one film are one family'
+    assert not eligible(eoy[1], video_ok=True) and eligible(eoy[2], video_ok=True), 'portrait videos stay out of the 16:9 slideshow'
+    assert best_versions(eoy, 'Hub feature') == {family_key(eoy[0]): 'e3'}, 'the landscape 1080p version is the one shown'
+    assert CLASSIFICATION.search(text_of(eoy[0])) and title_for(eoy[0]) == 'End of year video 25', 'the label comes out of the title'
+    impact = [{**film, 'id': 'i1', 'name': 'SKA-Mid impact video (no subs).mp4', 'width': 1920, 'height': 1080},
+              {**film, 'id': 'i2', 'name': 'SKA-Mid impact video (subs) (1).mp4', 'width': 1920, 'height': 1080}]
+    assert list(best_versions(impact, 'Hub feature').values()) == ['i2'], 'the subtitled copy wins a tie'
+    assert family_key({'name': 'SKA-Low Core Animation.mp4'}) != family_key({'name': 'SKA-Mid Core Animation.mp4'})
+    assert frames_from(b'') == []
+    try:
+        from PIL import Image, ImageDraw
+        def frame(colour, bars):
+            im = Image.new('RGB', (320, 180), colour); d = ImageDraw.Draw(im)
+            for i in range(bars): d.rectangle((10 + i * 34, 40, 30 + i * 34, 140), fill='orange')
+            b = io.BytesIO(); im.save(b, 'JPEG'); return b.getvalue()
+        assert spread(frame((12, 14, 40), 0)) < BLANK_POSTER <= spread(frame((12, 14, 40), 6)), 'a flat opening frame counts as blank'
+        assert max([frame((12, 14, 40), 1), frame((12, 14, 40), 9), frame((5, 5, 5), 0)], key=liveliness) == frame((12, 14, 40), 9), 'the fullest, most colourful frame wins'
+    except ImportError:
+        pass
     print('canto_sync self-test passed')
 
 if __name__ == '__main__':

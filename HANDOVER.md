@@ -7,16 +7,23 @@ Updated 3 December 2026, for whoever picks this up next, whether a person or ano
 ## Where things stand
 
 - **Live.** Theme **2.25.3** runs on the Scroll Viewport site for the Confluence space `CRH`. It was uploaded and checked on 3 December, with version 1.1 of the SKAO slide deck attached to Slide deck and template. Branch `main` holds the latest release, and each release is tagged.
-- **2.27.1 is packaged** (it includes 2.26.0 to 2.27.0). Upload the theme files `page.vm`, `main.js` and `style.css` from `release/go-live/theme/`. No files need uploading to Confluence.
-  - It simplifies Slide deck and template: the slide deck leads in its own panel, then the blank template's six versions, then Good to know.
-  - The announcement bar can set its own label.
-  - Just added shows Canto files tagged "Hub feature" (see below).
-  - Approved slide decks has a Sustainability topic.
+- **2.28.0 is packaged** (it includes 2.26.0 to 2.27.1). Upload the theme files `page.vm`, `main.js` and `style.css` from `release/go-live/theme/`, then refresh the Canto snapshot (below) so the video slideshow gets its tidied titles and posters.
+  - Approved slide decks: cards of one height, the speaker with their role, the classification as a label, and no Preview.
+  - All files lists the Canto files from Just added, under Photos and video.
+  - Video and animation shows films, booth videos and animations, each video once, in its best version, with the caption under the picture.
+  - Earlier in this run: Slide deck and template simplified, the announcement bar's own label, Canto files in Just added and the Sustainability topic.
+- **The ICRI deck's details** were saved with "Â·" for "·" (the upload sent them as a form field, which Confluence read as Latin-1). The Hub reads them correctly anyway. `python3 scripts/add_deck.py "2026-12 Green Generation, ICRI 2026.pptx" --details-only` mends them in Confluence too.
 - **Adding a deck to Approved slide decks:** `python3 scripts/add_deck.py "YYYY-MM Title.pptx" --speaker … --event … --topic …`. It sends the deck, labelled approved, with its details and a same-named cover picture. Decks must be under 100 MB, Confluence's limit on this site. The first was the DG's ICRI 2026 talk (3 December), a library copy whose trailer slide links to the trailer in the portal.
+  - The details are written as JSON, so "·" and accented names arrive intact.
+  - `--details-only` changes a deck's details without sending it again. Fields you give replace those fields; the rest stay.
 - **Canto files in Just added.** Tag a file "Hub feature" in Canto's staff library (approved, uploaded in the last 90 days), then refresh the Canto snapshot:
   1. `python3 scripts/canto_sync.py --dry-run --out build/canto --env dev/canto.env` reads Canto and writes the snapshot locally. Its log lists what's in Just added.
   2. `python3 scripts/canto_sync.py --publish` sends it to the Photography Media page. It asks for your Confluence token; the clipboard works too, as with the other tools.
-  The first files through were the event trailer and the ICRI 2026 animations (3 December).
+  The first files through were the event trailer and the ICRI 2026 animations (3 December). All files lists them too.
+- **Videos in the slideshow.** Video and animation shows the video collections (Promo videos, Booth videos, and Artist impressions and animations), one from each in turn.
+  - Each video shows once, in its best version: tagged "Hub feature" first, then landscape, not a social cut, subtitled, sharpest. Versions are matched by their tidied names, so name new versions like the old ones.
+  - A label such as "For project use only" on any version shows on the one the Hub picks.
+  - If Canto's poster for a video is a blank frame, the sync takes the liveliest of five frames from the video (it needs `ffmpeg`). For a particular frame, set the video's thumbnail in Canto and run the sync again.
 - **The announcement bar** shows the newest page in the space labelled `announcement`. Its title is the message.
   - A word or two before a "·" or ":" becomes the bar's label: "Beta · Welcome, EG, and thanks for testing the Creative Hub" shows "Beta".
   - If the page is empty, the message is plain text. Otherwise it links to the page, inside the Hub.
@@ -32,7 +39,7 @@ Updated 3 December 2026, for whoever picks this up next, whether a person or ano
 - **Access.** Staff view the space through the staff group. If staff can open the homepage but not the pages behind it, check Space tools → Permissions → Restricted Pages, or Inspect Permissions. This happened once at launch.
   - If someone can't see the Hub at all, check the home page's own restrictions. A view restriction there hides every page below it.
 - **Files.** The brand files are attached and labelled (`upload_kit.py`).
-- **Canto slideshow.** Published from a 20 October snapshot (`canto_sync.py --publish`). The theme reads it straight from the Photography Media page.
+- **Canto slideshow.** Published from a snapshot (`canto_sync.py --publish`); the last one went up on 3 December. The theme reads it straight from the Photography Media page.
 - **Share your presentation.** The button opens an Airtable form on the base **Shared presentations** (SKA Communications workspace). The form's address is `SHARE_DECK_FORM` in `dev/links.json`. The review steps and reply templates are in the local `SHARE-YOUR-PRESENTATION.md`.
 - **Events is hidden** (`HIDDEN_SECTIONS` in `scripts/polish.py`) until it has been reworked and reviewed. Its designs are still in the code.
 - **Review board.** A Miro board holds screenshots of every page with feedback boxes, matching 2.24.5. The side-menu fixes in 2.24.6 to 2.24.8 don't show at board scale.

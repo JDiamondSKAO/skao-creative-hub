@@ -76,7 +76,7 @@ Each tool asks for a Confluence personal access token. Tokens are typed into the
 | `confluence_text.py` | Writes the Hub's own text into its Confluence pages, creates pages the Hub added later and arranges the page tree. Run it without `--apply` to review first. |
 | `confluence_cleanup.py` | Moves pages the Hub no longer uses to the space trash, children first. |
 | `canto_sync.py` | Publishes the Canto slideshow (images and a manifest) to the Photography Media page. With `--publish`, sends the last snapshot without Canto. |
-| `add_deck.py` | Adds a talk to Approved slide decks: the deck (under 100 MB, named `YYYY-MM Title.pptx`) labelled approved, its details (`--speaker`, `--event`, `--topic`, `--audience`, `--made-by`, `--classification`) and a cover picture with the same name. |
+| `add_deck.py` | Adds a talk to Approved slide decks: the deck (under 100 MB, named `YYYY-MM Title.pptx`) labelled approved, its details (`--speaker`, `--event`, `--topic`, `--audience`, `--made-by`, `--classification`) and a cover picture with the same name. `--details-only` changes the details of a deck already there. |
 | `announce.py` | Sets the message in the announcement bar (`announce.py "Beta · Welcome…"`), shows it (`--show`) or hides it (`--off`). It keeps one empty page for the bar, labelled `announcement` and `announcement-bar`. |
 
 To use the clipboard instead of typing the token, copy it and put `CONFLUENCE_TOKEN="$(pbpaste)"` in front of the command, then clear the clipboard with `pbcopy < /dev/null`.
@@ -86,6 +86,8 @@ To use the clipboard instead of typing the token, copy it and put `CONFLUENCE_TO
 `scripts/canto_sync.py` picks approved, credited images of at least 2,000 px from the Canto **Staff media library** folder, and leaves out anything marked as not cleared. It publishes web-sized previews and a manifest as attachments, so staff browsers never talk to Canto.
 
 Editors can pin an image to the slideshow with the Canto tag **Hub feature**. See the script's own notes for how images are chosen and how to run it on a schedule.
+
+Video and animation has a slideshow of videos only, from the video collections. Each video shows once, in its best version (landscape, not a social cut, subtitled, sharpest), under its tidied file name. A video whose Canto poster is a blank frame gets a better frame from the video itself, which needs `ffmpeg`.
 
 The same tag puts a file in **Just added** on the homepage. Any file in the staff library with it, video, image or document, approved and uploaded in the last 90 days, is listed in the manifest. Just added mixes these in with the Hub's own new files, newest first, grouped by album, and they open in the Staff Resources Portal. After tagging, run the sync (or `--dry-run` then `--publish`) for them to show.
 

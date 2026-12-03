@@ -141,6 +141,27 @@ const wait=()=>new Promise(r=>setTimeout(r,10));
   fq('.type-chips [data-type-filter="documents"]').click();assert.deepEqual([...fdoc.querySelectorAll('.feed-row:not([hidden]) .feed-name')].map(n=>n.textContent),['SKAO Letterhead UNRESTRICTED']);assert(fdoc.querySelectorAll('.feed-month[hidden]').length===1,'empty months fold away');
   fq('#fileFilter').value='zzzz';fq('#fileFilter').dispatchEvent(new fw.Event('input'));assert(!fq('#feedEmpty').hidden);fq('#clearFeed').click();assert.equal(fdoc.querySelectorAll('.feed-row:not([hidden])').length,3);
   fd.window.close();pass('All files lists approved files and site slides by section and page, or newest first by month, with filters, and renders safely');}
+ // Files tagged "Hub feature" in Canto are in All files too, under Photos and video, opening the Staff Resources Portal.
+ {const lid=routes['letterheads.html'].id,cid=routes['media.html'].id,P='https://skao.canto.global/v/SKAOStaff/album/';
+  const cd=dom('resources.html','confluence'),cw=cd.window,cdoc=cw.document,cq=s=>cdoc.querySelector(s);
+  assert.equal(cq('[data-file-feed]').dataset.cantoPage,cid,'All files knows where the Canto manifest is');
+  const manifest={version:2,albums:[],highlights:[],new:[
+   {id:'tr',title:'SKAO event trailer 2026',ext:'mp4',kind:'video',when:'2026-12-03T13:17:07Z',href:P+'K7?column=video&id=tr',album:'SKAO Trailers',albumHref:P+'K7'},
+   {id:'an',title:'Compute and storage, the data piling up',ext:'mp4',kind:'video',when:'2026-12-03T13:18:40Z',href:P+'LL?column=video&id=an',album:'Animations',albumHref:P+'LL'},
+   {id:'x',title:'Elsewhere',ext:'mp4',kind:'video',when:'2026-12-03T13:20:00Z',href:'https://example.com/x',album:'Elsewhere',albumHref:'https://example.com/'}]};
+  cw.fetch=async u=>{const s=String(u);
+   if(s.includes(`/content/${cid}/child/attachment`))return {ok:true,json:async()=>({results:[{title:'canto-showcase.json',_links:{download:`/download/attachments/${cid}/canto-showcase.json`}}]})};
+   if(s.includes('canto-showcase.json'))return {ok:true,json:async()=>manifest};
+   if(s.includes('/child/attachment'))return {ok:true,json:async()=>({results:[]})};
+   return {ok:true,json:async()=>({results:[{title:'SKAO_Letterhead_UNRESTRICTED.docx',container:{id:lid,title:'Letterheads'},version:{when:'2026-10-10T09:00:00Z'},extensions:{fileSize:146432},_links:{download:`/download/attachments/${lid}/l.docx`}}]})};};
+  cdoc.body.dataset.mode='confluence';cw.eval(fs.readFileSync(path.join(root,'js/main.js'),'utf8').replace("document.addEventListener(\"DOMContentLoaded\", () => {",'(()=>{').replace(/\}\);\s*$/, '})();'));await wait();await wait();await wait();
+  assert.deepEqual([...cdoc.querySelectorAll('.feed-group > h2')].map(h=>h.firstChild.textContent),['Documents','Photos and video'],'Canto files sit under Photos and video');
+  assert.deepEqual([...cdoc.querySelectorAll('.feed-group[data-type="media"] .feed-page h3 a')].map(a=>a.textContent+'|'+a.target),['Animations ↗|_blank','SKAO Trailers ↗|_blank'],'by album, opening in a new tab');
+  const open=cq('.feed-group[data-type="media"] a.dl-file.is-external');assert(open&&open.getAttribute('href').startsWith(P)&&open.target==='_blank'&&!open.hasAttribute('download'),'Open, not Download, for a file in Canto');assert.equal(open.querySelector('small').textContent,'Canto','it says where it opens');
+  assert(!cdoc.querySelector('a[href*="example.com"]'),'only Canto links are followed');
+  assert.deepEqual([...cdoc.querySelectorAll('.type-chips button')].map(b=>b.textContent),['All 3','Documents 1','Photos and video 2']);
+  cq('.feed-views [data-feed-view="newest"]').click();assert.equal(cdoc.querySelector('.feed-month h2').firstChild.textContent,'December 2026','and in the newest-first view');
+  cd.window.close();pass('All files includes files tagged in Canto, under Photos and video, opening in the Staff Resources Portal');}
  const idx=JSON.parse(fs.readFileSync(path.join(root,'docs/search-index.json'),'utf8'));assert(!idx.find(r=>r.href==='resources.html').keywords.includes('Letterheads'),'catalogue must not flood the search index');
  assert(!idx.some(r=>/^(events|stands|merchandise)\.html/.test(r.href)),'hidden Events pages stay out of search');assert(!/href="(events|stands|merchandise)\.html/.test(fs.readFileSync(path.join(root,'docs/index.html'),'utf8')),'nothing on the homepage links to the hidden Events pages');
  const hs=dom(),hsw=hs.window,hsq=s=>hsw.document.querySelector(s);hsw.fetch=async()=>({ok:true,json:async()=>idx});
@@ -381,14 +402,24 @@ const wait=()=>new Promise(r=>setTimeout(r,10));
   assert.deepEqual(facts,{Speaker:'Director-General'},'details from the attachment comment; the slide count stays off the card');
   assert.equal(first.querySelector('.deck-event').textContent,'de Laeter Colloquium, Perth · November 2025');assert.equal(first.querySelector('.deck-kicker').textContent,'About the SKAO');
   assert.equal(first.querySelector('.deck-foot .deck-file').textContent,'PowerPoint · 3.0 GBAdded 20 Nov 2025','the file, its size and when it was added, in the strip along the bottom');
-  assert.equal(first.querySelector('a.deck-cover').getAttribute('href'),`/master-deck.html?preview=/${id}/11/`+encodeURIComponent(files[0].title),'the cover opens Confluence\'s preview');assert.equal(first.querySelector('.deck-foot a.deck-preview').getAttribute('href'),first.querySelector('a.deck-cover').getAttribute('href'),'and so does Preview beside Download');
+  assert(!first.querySelector('a.deck-cover, .deck-preview, .deck-peek'),'no preview: Confluence can\'t preview large decks, so the card offers the download only');
   const second=[...doc.querySelectorAll('.deck')][1];assert(second.querySelector('.deck-cover img').getAttribute('src').endsWith('/b.jpg'),'a picture under the deck\'s own name is its cover');
-  assert.equal(second.querySelector('.is-class dd').textContent,'Unrestricted');assert(second.querySelector('.deck-file').textContent.includes('Updated'),'a new version says Updated');
+  assert.equal(second.querySelector('.deck-file .deck-class').textContent,'Unrestricted','the classification is a quiet label in the file strip');assert(!second.querySelector('.deck-facts .is-class'));assert(second.querySelector('.deck-file').textContent.includes('Updated'),'a new version says Updated');
   assert.deepEqual([...doc.querySelectorAll('.type-chips button')].map(b=>b.textContent),['All 2','About the SKAO 1','Construction progress 1']);
   q('.type-chips [data-topic-filter="Construction progress"]').click();assert.deepEqual(rowsNow(),['SKA-Mid construction']);
   q('#clearDecks').click();q('#deckSort').value='az';q('#deckSort').dispatchEvent(new w.Event('change'));assert.equal(rowsNow()[0],'A journey through time');
   q('#deckFilter').value='media';q('#deckFilter').dispatchEvent(new w.Event('input'));assert.deepEqual(rowsNow(),['SKA-Mid construction'],'search reads the details too');
   assert(!q('.deck-list-cards img[onerror]'),'titles render as text');d.window.close();
+  // Details whose middle dots reached Confluence in the wrong encoding ("Â·") still read as separate details, and a
+  // speaker's role sits under their name.
+  {const g=dom('master-deck.html','confluence'),gw=g.window,gq=s=>gw.document.querySelector(s);
+   const icri=[{id:'att31',title:'2026-12 Green Generation, ICRI 2026.pptx',version:{when:'2026-12-03T10:00:00Z',number:1},metadata:{labels:{results:[{name:'approved'}]}},extensions:{fileSize:81955292,comment:'Speaker: Dr Example Speaker, Director-General Â· Event: ICRI 2026, Rome Â· Topic: Sustainability Â· Classification: Unrestricted'},_links:{download:'/download/attachments/'+id+'/g.pptx'}}];
+   gw.fetch=async u=>String(u).includes('/child/attachment')?{ok:true,json:async()=>({results:icri})}:{ok:true,json:async()=>({results:[]})};
+   gw.document.body.dataset.mode='confluence';gw.document.body.dataset.pageId=id;gw.eval(fs.readFileSync(path.join(root,'js/main.js'),'utf8').replace("document.addEventListener(\"DOMContentLoaded\", () => {",'(()=>{').replace(/\}\);\s*$/, '})();'));await wait();await wait();await wait();
+   assert.equal(gq('.deck-title').textContent,'Green Generation','the title drops the event its next line names');
+   assert.equal(gq('.deck-event').textContent,'ICRI 2026, Rome · December 2026');assert.equal(gq('.deck-topic').textContent,'Sustainability');
+   assert.equal(gq('.deck-facts .deck-who').textContent,'Dr Example Speaker');assert.equal(gq('.deck-facts .deck-role').textContent,'Director-General');
+   assert.equal(gq('.deck-file .deck-class').textContent,'Unrestricted');assert(!gw.document.body.textContent.includes('Â'),'no stray characters');g.window.close();}
   const pv=dom('master-deck.html');assert.equal(pv.window.document.querySelectorAll('.deck').length,2,'the preview shows two examples');pv.window.close();
   pass('Approved slide decks is a library: approved decks newest first, each with cover, preview, details from its comment and size, with topics, search and sort');}
  {const d=dom('fonts.html','confluence'),w=d.window,doc=w.document,dlg=doc.querySelector('#welcomeDialog');
@@ -534,12 +565,34 @@ const wait=()=>new Promise(r=>setTimeout(r,10));
  kq2('.show-play').click();assert.equal(kq2('.show-play').getAttribute('aria-pressed'),'false');
  assert(kq2('.show-foot a.button[href*="canto.global"]'),'the Canto button sits under the slideshow');assert(!kq2('.content-body > .task-intro a.button'));
  assert(!kq2('.media-handoff'),'slideshow replaces the generic Canto box');cMedia.window.close();
- const videoManifest={...cantoManifest,albums:[...cantoManifest.albums,{id:'a3',name:'Promo videos',path:'Asset library - Staff / Promo videos',count:3,href:'https://skao.canto.global/album/a3',assets:[{title:'Promo cut',src:`/download/attachments/${mediaId}/canto-6.jpg`,href:'https://skao.canto.global/asset/6'}]}]};
+ const videoManifest={...cantoManifest,albums:[...cantoManifest.albums,{id:'a3',name:'Promo videos',path:'Asset library - Staff / Promo videos',count:3,href:'https://skao.canto.global/album/a3',assets:[{title:'Promo cut',kind:'video',src:`/download/attachments/${mediaId}/canto-6.jpg`,href:'https://skao.canto.global/asset/6'}]}]};
  const cVid=await runCanto('video.html',videoManifest),vd=cVid.window.document;assert(!vd.querySelector('.canto-show').hidden);assert.equal(vd.querySelector('.show-foot a.button').href,'https://skao.canto.global/album/a3');
  assert(vd.querySelector('.show-note').textContent.startsWith('Search for the topic'),'the page search tip moves under the slideshow');cVid.window.close();
+ {const vid=(id,title,extra={})=>({title,kind:'video',credit:'SKAO',src:`/download/attachments/${mediaId}/canto-${id}.jpg`,href:'https://skao.canto.global/asset/'+id,...extra});
+  const eoy=vid('v2','End of year video 2025',{note:'For project use only'});
+  const mix={version:2,albums:[
+   {id:'p',name:'Promo videos',path:'Promo videos',count:2,href:'https://skao.canto.global/album/p',assets:[vid('v1','SKAO event trailer 2026'),eoy]},
+   {id:'r',name:'Artist impressions and animations',path:'Artist impressions and animations',count:3,href:'https://skao.canto.global/album/r',assets:[vid('v3','Compute and storage'),{title:'A still',src:`/download/attachments/${mediaId}/canto-i1.jpg`,href:'https://skao.canto.global/asset/i1'},vid('v4','SKA-Mid Core Animation')]},
+   {id:'b',name:'Booth videos',path:'Booth videos',count:2,href:'https://skao.canto.global/album/b',assets:[vid('v5','SKA-Low animation'),eoy]},
+   {id:'t',name:'Telescopes',path:'Telescopes',count:1,href:'https://skao.canto.global/album/t',assets:[vid('v9','Not on this page')]}]};
+  const c=await runCanto('video.html',mix),d=c.window.document,q=x=>d.querySelector(x),qa=x=>[...d.querySelectorAll(x)];
+  assert.deepEqual(qa('.show-slide .show-caption strong').map(e=>e.textContent),['SKAO event trailer 2026','Compute and storage','SKA-Low animation','End of year video 2025','SKA-Mid Core Animation'],'Video and animation: videos only, one from each collection in turn, each once');
+  assert.deepEqual(qa('.show-slide .show-kind').map(e=>e.textContent),['For project use only'],'no "Video" label on every slide, but a classification shows');
+  assert(q('.show-under .show-controls')&&!q('.show-stage .show-controls'),'the buttons sit under the picture, beside the caption');
+  assert.equal(q('.show-now strong').textContent,'SKAO event trailer 2026');assert.equal(q('.show-now').getAttribute('aria-hidden'),'true');
+  q('.show-next').click();q('.show-next').click();q('.show-next').click();
+  assert.equal(q('.show-now strong').textContent,'End of year video 2025','the caption under the picture follows the slideshow');assert.equal(q('.show-now .show-kind').textContent,'For project use only');
+  assert.equal(q('.show-prev').getAttribute('aria-label'),'Previous video');assert(qa('.show-dots button')[0].getAttribute('aria-label').startsWith('Show video 1: SKAO event trailer'));
+  assert.equal(q('.canto-show').dataset.cantoKind,'video');c.window.close();}
  const cNoVid=await runCanto('video.html',cantoManifest);assert(cNoVid.window.document.querySelector('.canto-show').hidden,'no matching album, nothing shown');assert(cNoVid.window.document.querySelector('.content-body > .task-intro a.button'),'the button stays with the intro');cNoVid.window.close();
  const cNone=await runCanto('media.html',null);assert(cNone.window.document.querySelector('.canto-show').hidden,'no cantoManifest, nothing shown');cNone.window.close();
  require('child_process').execFileSync('python3',[path.join(root,'scripts/canto_sync.py'),'--self-test'],{stdio:'pipe'});
+ // add_deck.py: details mended from garbled uploads, merged with new ones, in the usual order.
+ require('child_process').execFileSync('python3',['-c',["import sys; sys.path.insert(0, 'scripts'); import add_deck as a",
+  "assert a.mend('Speaker: DG Â· Event: GÃ¶rlitz') == 'Speaker: DG · Event: Görlitz' and a.mend('café') == 'café'",
+  "kept = a.parse('Speaker: DG Â· Topic: Science Â· Slides: 24')",
+  "args = type('A', (), dict(speaker=None, event='ICRI 2026, Rome', topic='Sustainability', audience=None, made_by=None, classification=None))",
+  "assert a.details(args, kept) == 'Speaker: DG · Event: ICRI 2026, Rome · Topic: Sustainability · Slides: 24', a.details(args, kept)"].join('\n')],{cwd:root,stdio:'pipe'});
  const cCur=await runCanto('media.html',curatedManifest),cc=cCur.window.document;
  const shown=[...cc.querySelectorAll('.show-slide img')];assert.deepEqual(shown.slice(0,4).map(i=>i.alt),['Curated h1 alt text','Curated h2 alt text','Curated h3 alt text','Curated h4 alt text'],'the slideshow starts with the curated list, with description alt text');const srcs=shown.map(i=>i.getAttribute('src')||i.dataset.src);assert.equal(new Set(srcs).size,srcs.length,'then photos from the collections, none twice');assert(shown.length<=24);
  assert.equal(cc.querySelector('.show-foot a.button').href,'https://skao.canto.global/folder/STAFF','Open the Canto library goes to the staff folder');cCur.window.close();

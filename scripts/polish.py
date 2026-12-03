@@ -196,7 +196,7 @@ def feed(pages, meta):
  return ('<section class="file-feed" data-file-feed aria-label="All files"'
   f' data-pages="{html.escape(json.dumps(where, separators=(",", ":")), quote=True)}"'
   f' data-sections="{html.escape(json.dumps(TYPES, separators=(",", ":")), quote=True)}"'
-  f' data-site-pages="{html.escape(json.dumps(sites), quote=True)}">'
+  f' data-site-pages="{html.escape(json.dumps(sites), quote=True)}" data-canto-page="{CANTO_PAGE}">'
   '<div class="catalogue-bar"><label class="catalogue-search">' + SEARCH_ICON + '<span class="visually-hidden">Search all files</span>'
   '<input id="fileFilter" type="search" autocomplete="off" placeholder="Search files, e.g. letterhead or logo"></label></div>'
   '<div class="feed-filters"><div class="type-chips" role="group" aria-label="Show a section" hidden></div>'
@@ -377,20 +377,22 @@ def latest_strip():
 
 # Canto showcase slots: the gallery on Photos and video, and strips on topic pages
 # matched to album names. They stay hidden until the synced manifest has matching albums.
-CANTO_STRIPS = {'video.html': 'video videos'}
+CANTO_STRIPS = {'video.html': 'video videos animation animations'}  # films, booth videos and animations, videos only
 # The page the Canto sync attaches its manifest and images to (Photography Media).
 CANTO_PAGE = next(i for i, _, f, _ in ROUTES if f == 'media.html')
 
-def canto_show(words, heading, eyebrow='', wide=False):
- """A view-only slideshow: it shows what is in Canto; the button beside it opens the library."""
- return (f'<section class="canto-show{" wide" if wide else ""}" data-canto="{words}" data-canto-page="{CANTO_PAGE}" hidden aria-labelledby="show-{words.split()[0] if words else "all"}">'
+def canto_show(words, heading, eyebrow='', wide=False, kind=''):
+ """A view-only slideshow: it shows what is in Canto; the button beside it opens the library.
+ kind="video" shows only videos, one from each matching collection in turn."""
+ noun = 'video' if kind == 'video' else 'image'
+ return (f'<section class="canto-show{" wide" if wide else ""}" data-canto="{words}"' + (f' data-canto-kind="{kind}"' if kind else '') + f' data-canto-page="{CANTO_PAGE}" hidden aria-labelledby="show-{words.split()[0] if words else "all"}">'
   f'<div class="canto-head"><div>' + (f'<p class="eyebrow">{eyebrow}</p>' if eyebrow else '') + f'<h2 id="show-{words.split()[0] if words else "all"}">{heading}</h2></div></div>'
   '<div class="show-stage" aria-roledescription="carousel"><ul class="show-slides" aria-live="off"></ul>'
-  '<div class="show-controls"><button type="button" class="show-prev" aria-label="Previous image"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m14.5 6-6 6 6 6"/></svg></button>'
+  f'<div class="show-controls"><button type="button" class="show-prev" aria-label="Previous {noun}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m14.5 6-6 6 6 6"/></svg></button>'
   '<button type="button" class="show-play" aria-label="Pause slideshow" aria-pressed="false"><svg class="i-pause" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true" focusable="false"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg><svg class="i-play" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true" focusable="false"><path d="M8.5 5.6v12.8a1 1 0 0 0 1.53.85l10.1-6.4a1 1 0 0 0 0-1.7l-10.1-6.4a1 1 0 0 0-1.53.85z"/></svg></button>'
-  '<button type="button" class="show-next" aria-label="Next image"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9.5 6 6 6-6 6"/></svg></button></div></div>'
-  '<div class="show-dots" role="group" aria-label="Choose an image"></div>'
-  '<div class="show-foot"><p class="show-note">A few of the approved images in the library. Open Canto to search everything, see each credit and download.'
+  f'<button type="button" class="show-next" aria-label="Next {noun}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9.5 6 6 6-6 6"/></svg></button></div></div>'
+  f'<div class="show-dots" role="group" aria-label="Choose {"a video" if kind == "video" else "an image"}"></div>'
+  '<div class="show-foot"><p class="show-note">' + ('A few of the approved videos and animations in the library.' if kind == 'video' else 'A few of the approved images in the library.') + ' Open Canto to search everything, see each credit and download.'
   + (' First time? Choose <strong>Register Now</strong> and use your SKAO email address.' if wide else '') + '</p></div>'
   '</section>')
 
@@ -419,7 +421,7 @@ def canto_gallery(canto):
  return canto_show('', 'A look inside the staff media library', wide=True)
 
 def canto_strip(words, canto):
- return canto_show(words, 'In the staff media library', 'From Canto')
+ return canto_show(words, 'In the staff media library', 'From Canto', kind='video' if 'video' in words.split() else '')
 
 def revise(pages, meta, jira, canto=''):
  pages = brandkit.apply(pages)

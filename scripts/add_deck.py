@@ -1,8 +1,9 @@
 """Add a talk to the Hub's Approved slide decks, from the terminal.
 
   python3 scripts/add_deck.py "2026-12 Green Generation, ICRI 2026.pptx" \\
-      --speaker "Prof. Jessica Dempsey, Director-General" --event "ICRI 2026, Rome" --topic Sustainability \\
-      --classification Unrestricted
+      --speaker "Director-General" --event "ICRI 2026, Rome" --topic Sustainability --classification Unrestricted
+
+  python3 scripts/add_deck.py "2026-12 Green Generation, ICRI 2026.pptx" --details-only --audience "Policy makers"
 
 - Name the deck "YYYY-MM Title.pptx": the month shows on its card. A picture beside it with the same name (.jpg or
   .png) goes up too, as its cover.
@@ -10,11 +11,14 @@
   the deck gets the approved label. Also --audience and --made-by.
 - Confluence takes files up to 100 MB. A bigger deck is refused here, before anything is sent.
 - Adding a deck with the same name again uploads a new version, with the details given this time.
+- --details-only changes the details of a deck already on the page, without sending it again. Details you give
+  replace those fields; the rest stay. It also mends details that arrived garbled ("Â·" for "·").
+- The details are written as JSON, which keeps "·" and accented names intact.
 
 It asks for your Confluence token, which never shows. To use the clipboard instead, copy the token and put
 CONFLUENCE_TOKEN="$(pbpaste)" in front of the command, then clear the clipboard with: pbcopy < /dev/null
 """
-import argparse, json, os, sys, uuid
+import argparse, json, os, re, sys, uuid
 from pathlib import Path
 from urllib.error import HTTPError
 
@@ -32,23 +36,48 @@ def library_page():
     return str(routes['master-deck.html']['id'])
 
 
-def details(args):
-    pairs = [('Speaker', args.speaker), ('Event', args.event), ('Topic', args.topic), ('Audience', args.audience),
-             ('Made by', args.made_by), ('Classification', args.classification)]
-    return ' · '.join(f'{k}: {" ".join(v.split())}' for k, v in pairs if v and v.strip())
+FIELDS = ['Speaker', 'Event', 'Topic', 'Audience', 'Made by', 'Classification']
+
+
+def mend(text):
+    """Undo UTF-8 read as Latin-1 ("Â·" for "·", "Ã¶" for "ö"), which a multipart upload's comment can suffer."""
+    text = str(text or '')
+    if not re.search('[ÂÃ]', text): return text
+    try: return text.encode('latin-1').decode('utf-8')
+    except (UnicodeEncodeError, UnicodeDecodeError): return text
+
+
+def parse(comment):
+    """{field: value} from "Speaker: … · Event: …", in order, keeping fields this tool doesn't know."""
+    out = {}
+    for part in re.split(r'\n|\s+[·|]\s+|\s*;\s*', mend(comment)):
+        m = re.match(r'^\s*([A-Za-z][A-Za-z ]*?)\s*:\s*(.+?)\s*$', part)
+        if m: out[next((f for f in FIELDS if f.lower() == m[1].lower()), m[1])] = m[2]
+    return out
+
+
+def details(args, keep=None):
+    """The comment: the details given, over any kept from before, in the usual order."""
+    given = {'Speaker': args.speaker, 'Event': args.event, 'Topic': args.topic, 'Audience': args.audience,
+             'Made by': args.made_by, 'Classification': args.classification}
+    merged = dict(keep or {})
+    merged.update({k: ' '.join(v.split()) for k, v in given.items() if v and v.strip()})
+    order = FIELDS + [k for k in merged if k not in FIELDS]
+    return ' · '.join(f'{k}: {merged[k]}' for k in order if merged.get(k))
 
 
 def main(argv):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('deck'); ap.add_argument('--speaker'); ap.add_argument('--event'); ap.add_argument('--topic')
     ap.add_argument('--audience'); ap.add_argument('--made-by'); ap.add_argument('--classification')
+    ap.add_argument('--details-only', action='store_true', help='change the details of a deck already on the page, without sending it')
     args = ap.parse_args(argv)
     deck = Path(args.deck).expanduser()
-    if not deck.is_file(): sys.exit(f'No file at {deck}.')
-    if deck.stat().st_size > LIMIT:
-        sys.exit(f'{deck.name} is {deck.stat().st_size / 1e6:.0f} MB, over Confluence\'s 100 MB limit. Make a lighter copy first.')
+    if not args.details_only:
+        if not deck.is_file(): sys.exit(f'No file at {deck}.')
+        if deck.stat().st_size > LIMIT:
+            sys.exit(f'{deck.name} is {deck.stat().st_size / 1e6:.0f} MB, over Confluence\'s 100 MB limit. Make a lighter copy first.')
     cover = next((deck.with_suffix(s) for s in ('.jpg', '.jpeg', '.png') if deck.with_suffix(s).is_file()), None)
-    comment = details(args)
 
     base = os.environ.get('CONFLUENCE_BASE', 'https://confluence.skatelescope.org').rstrip('/')
     head = {'Authorization': f'Bearer {confluence_token()}', 'X-Atlassian-Token': 'nocheck', 'Accept': 'application/json'}
@@ -64,17 +93,57 @@ def main(argv):
         """Attach the file to the page (a new version if one of that name is there), with its comment."""
         boundary = uuid.uuid4().hex
         fields = [('minorEdit', 'true')] + ([('comment', comment_text)] if comment_text else [])
-        body = b''.join(f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode() for k, v in fields)
+        body = b''.join(f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n{v}\r\n'.encode() for k, v in fields)
         body += (f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{path.name}"\r\n'
                  f'Content-Type: application/octet-stream\r\n\r\n').encode() + path.read_bytes() + f'\r\n--{boundary}--\r\n'.encode()
         url = f'{base}/rest/api/content/{page}/child/attachment' + (f"/{existing[path.name]['id']}/data" if path.name in existing else '')
         reply = json.loads(http('POST', url, {**head, 'Content-Type': f'multipart/form-data; boundary={boundary}'}, body)[1])
         return (reply.get('results') or [reply])[0]['id']
 
+    def comment_of(att_id):
+        a = get(f'/rest/api/content/{att_id}?expand=version,metadata')
+        return a, (a.get('extensions') or {}).get('comment') or (a.get('metadata') or {}).get('comment') or ''
+
+    def write_comment(att_id, text):
+        """Set the attachment's comment as JSON (ASCII-escaped, so "·" and accents arrive intact). Confluence wants
+        the next version number; if it asks for the current one instead, that is sent."""
+        a, now = comment_of(att_id)
+        if now == text: return True
+        current = int((a.get('version') or {}).get('number') or 1)
+        for number in (current + 1, current):
+            body = {'id': att_id, 'type': 'attachment', 'title': a.get('title'), 'version': {'number': number},
+                    'metadata': {'comment': text}}
+            try:
+                http('PUT', f'{base}/rest/api/content/{page}/child/attachment/{att_id}', {**head, 'Content-Type': 'application/json'}, json.dumps(body).encode())
+                break
+            except HTTPError as e:
+                if e.code not in (400, 409) or number == current: raise
+        return comment_of(att_id)[1] == text
+
+    def label(att_id):
+        http('POST', f'{base}/rest/api/content/{att_id}/label', {**head, 'Content-Type': 'application/json'},
+             json.dumps([{'prefix': 'global', 'name': 'approved'}]).encode())
+
+    if args.details_only:
+        att = existing.get(deck.name)
+        if not att: sys.exit(f'No deck called {deck.name} on Approved slide decks. Check the name, including the month.')
+        before = (att.get('extensions') or {}).get('comment') or (att.get('metadata') or {}).get('comment') or ''
+        comment = details(args, keep=parse(before))
+        if not comment: sys.exit('No details to write. Give at least one, for example --topic Sustainability.')
+        try:
+            ok = write_comment(att['id'], comment); label(att['id'])
+        except HTTPError as e:
+            sys.exit(f'Confluence said no ({e.code}: {reason(e)}). The details are as they were.')
+        print(f'{deck.name}: details now read: {comment}' if ok else
+              f'Confluence took the change but shows the details differently. Check the deck\'s card on the Hub.')
+        return
+
+    comment = details(args)
     try:
         att = send(deck, comment)
-        http('POST', f'{base}/rest/api/content/{att}/label', {**head, 'Content-Type': 'application/json'},
-             json.dumps([{'prefix': 'global', 'name': 'approved'}]).encode())
+        if comment and not write_comment(att, comment):
+            print('The details may not show as written. Run this again with --details-only to set them.')
+        label(att)
         print(f'Added {deck.name} to Approved slide decks, labelled approved' + (f', with: {comment}' if comment else '') + '.')
         if cover:
             send(cover); print(f'Added its cover, {cover.name}.')

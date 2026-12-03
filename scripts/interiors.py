@@ -183,7 +183,7 @@ def revise(pages,jira,canto):
  # 2.17: fewer, fuller pages. Pages folded into others keep a stub here; gethelp turns them into notes.
  # Approved slide decks: a library of the decks Communications has approved, built by main.js from the
  # files on the page. Each deck's details (speaker, event, audience...) are in its attachment comment.
- put('master-deck.html','Approved slide decks',intro('Decks approved by Communications to reuse and adapt. Find one by topic, event or speaker, look inside it, then download it.',tag='Slide decks')+
+ put('master-deck.html','Approved slide decks',intro('Decks approved by Communications to reuse and adapt. Find one by topic, event or speaker, then download it.',tag='Slide decks')+
   '<div data-deck-library></div>'+
   '<section class="reading-section deck-reuse"><h2>Before you reuse a deck</h2><ul><li>Check its date: figures change as construction moves on.</li><li>Keep the credits and sources, and save your own copy before you change it.</li><li>Many decks come from talks by staff. Ask the speaker before changing what they say.</li></ul>'
   '<p>'+link('formatting-slides.html','How to format a presentation')+'</p></section>')
