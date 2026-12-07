@@ -73,7 +73,7 @@ stand = spec.get('canto_standin')
 if real.exists():
     manifest = json.loads(real.read_text())
     page = (stand or {}).get('page', 'media.html')
-    thumbs = {i['thumb'] for al in manifest['albums'] for i in al['assets']} | {i['thumb'] for i in manifest.get('highlights', [])}
+    thumbs = {i['thumb'] for al in manifest['albums'] for i in al['assets']} | {i['thumb'] for i in manifest.get('highlights', []) + manifest.get('videos', [])}
     for name in sorted(thumbs):
         f = real.parent / name
         if f.exists(): out.append({'page': page, 'title': name, 'path': str(f), 'size': f.stat().st_size, 'labels': [], 'when': manifest['generated']})

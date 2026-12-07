@@ -1485,20 +1485,8 @@ body .content-body a.dl-file:any-link {justify-content:flex-start;min-width:122p
 .show-caption small {font-size:.72rem;color:#ffffffd6;}
 .show-kind {padding:2px 8px;border-radius:999px;background:#ffffff26;font-size:.64rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;}
 .show-tags {display:flex;flex-wrap:wrap;gap:6px;margin-bottom:2px;}
-/* Video and animation: the whole 16:9 frame, still, with its caption underneath */
-.canto-show[data-canto-kind="video"] .show-stage {aspect-ratio:16/9;max-height:none;}
-.canto-show[data-canto-kind="video"] .show-slide img,.canto-show[data-canto-kind="video"] .show-slide.is-on img {transform:none;transition:none;}
-.canto-show[data-canto-kind="video"] .show-caption {position:absolute!important;width:1px;height:1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;}
-.show-under {display:flex;align-items:flex-start;justify-content:space-between;gap:10px 16px;margin-top:12px;}
-.show-under .show-controls {position:static;flex:none;}
-.show-under .show-controls button {border-color:var(--line);background:var(--surface);color:var(--ink);backdrop-filter:none;}
-.show-under .show-controls button:hover {border-color:var(--link);background:var(--tint);}
-.show-under .show-controls button:focus-visible {outline-color:var(--focus);}
-.show-now {flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;min-height:1.6em;margin:7px 2px 0;}
-.show-now .show-tags {order:3;margin:0;}
-.show-now strong {font-size:1rem;line-height:1.4;font-weight:700;color:var(--ink);}
-.show-now small {font-size:.8rem;color:var(--muted);}
-.show-now .show-kind {padding:1px 9px;border:1px solid var(--line);background:var(--bg);color:var(--muted);font-size:.66rem;letter-spacing:.06em;}
+/* Video and animation: captions on the picture as in the photo gallery, with the whole 16:9 frame on wider screens */
+@media(min-width:701px){.canto-show[data-canto-kind="video"] .show-stage {aspect-ratio:16/9;max-height:none;}}
 .show-controls {position:absolute;right:14px;bottom:16px;z-index:2;display:flex;gap:6px;}
 .show-controls button {display:grid;place-items:center;width:36px;height:36px;padding:0;border:1px solid #ffffff4d;border-radius:50%;background:#0b0e1a8c;color:#fff;font-size:1.25rem;line-height:1;cursor:pointer;backdrop-filter:blur(6px);transition:background-color var(--t-fast) var(--ease-soft),transform var(--t-fast) var(--ease-out);}
 .show-controls button:hover {background:#0b0e1acc;}

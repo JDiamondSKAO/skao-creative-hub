@@ -87,7 +87,7 @@ To use the clipboard instead of typing the token, copy it and put `CONFLUENCE_TO
 
 Editors can pin an image to the slideshow with the Canto tag **Hub feature**. See the script's own notes for how images are chosen and how to run it on a schedule.
 
-Video and animation has a slideshow of videos only, from the video collections. Each video shows once, in its best version (landscape, not a social cut, subtitled, sharpest), under its tidied file name. A video whose Canto poster is a blank frame gets a better frame from the video itself, which needs `ffmpeg`.
+Video and animation has a short gallery of the best videos, six by default, with the title and credit on the picture as in the photo gallery. The local `dev/canto-videos.json` names the picks and the frame to use as each poster; the sync tops them up from the video collections, one from each set uploaded together. Each video shows once, in its best version (landscape, not a social cut, subtitled, sharpest), under its tidied file name. Poster frames are read from Canto's original with `ffmpeg`; without it, Canto's own posters stay.
 
 The same tag puts a file in **Just added** on the homepage. Any file in the staff library with it, video, image or document, approved and uploaded in the last 90 days, is listed in the manifest. Just added mixes these in with the Hub's own new files, newest first, grouped by album, and they open in the Staff Resources Portal. After tagging, run the sync (or `--dry-run` then `--publish`) for them to show.
 

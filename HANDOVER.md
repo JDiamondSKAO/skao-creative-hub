@@ -1,16 +1,18 @@
 # Creative Hub handover
 
-Updated 3 December 2026, for whoever picks this up next, whether a person or another AI. Read [AGENTS.md](AGENTS.md) for the working rules and [README.md](README.md) for how the project fits together.
+Updated 7 December 2026, for whoever picks this up next, whether a person or another AI. Read [AGENTS.md](AGENTS.md) for the working rules and [README.md](README.md) for how the project fits together.
 
 **This repository is public.** Internal links, credentials and working notes live in local files on the owner's Mac, listed at the end.
 
 ## Where things stand
 
 - **Live.** Theme **2.25.3** runs on the Scroll Viewport site for the Confluence space `CRH`. It was uploaded and checked on 3 December, with version 1.1 of the SKAO slide deck attached to Slide deck and template. Branch `main` holds the latest release, and each release is tagged.
-- **2.28.0 is packaged** (it includes 2.26.0 to 2.27.1). Upload the theme files `page.vm`, `main.js` and `style.css` from `release/go-live/theme/`, then refresh the Canto snapshot (below) so the video slideshow gets its tidied titles and posters.
+- **2.28.0 is live** (uploaded with its Canto snapshot by 7 December).
+- **2.28.1 is packaged.** Upload `page.vm`, `main.js` and `style.css` from `release/go-live/theme/`, then publish the Canto snapshot (`canto_sync.py --publish`; `build/canto` holds it). It gives Video and animation a short gallery of six videos with the caption on the picture, and keeps the slideshows' collections after the library's December reshuffle (below).
+- **What 2.28.0 brought:**
   - Approved slide decks: cards of one height, the speaker with their role, the classification as a label, and no Preview.
   - All files lists the Canto files from Just added, under Photos and video.
-  - Video and animation shows films, booth videos and animations, each video once, in its best version, with the caption under the picture.
+  - Video and animation showed each video once, in its best version, with the caption under the picture. 2.28.1 replaces this with the short gallery.
   - Earlier in this run: Slide deck and template simplified, the announcement bar's own label, Canto files in Just added and the Sustainability topic.
 - **The ICRI deck's details** were saved with "Â·" for "·" (the upload sent them as a form field, which Confluence read as Latin-1). The Hub reads them correctly anyway. `python3 scripts/add_deck.py "2026-12 Green Generation, ICRI 2026.pptx" --details-only` mends them in Confluence too.
 - **Adding a deck to Approved slide decks:** `python3 scripts/add_deck.py "YYYY-MM Title.pptx" --speaker … --event … --topic …`. It sends the deck, labelled approved, with its details and a same-named cover picture. Decks must be under 100 MB, Confluence's limit on this site. The first was the DG's ICRI 2026 talk (3 December), a library copy whose trailer slide links to the trailer in the portal.
@@ -20,7 +22,12 @@ Updated 3 December 2026, for whoever picks this up next, whether a person or ano
   1. `python3 scripts/canto_sync.py --dry-run --out build/canto --env dev/canto.env` reads Canto and writes the snapshot locally. Its log lists what's in Just added.
   2. `python3 scripts/canto_sync.py --publish` sends it to the Photography Media page. It asks for your Confluence token; the clipboard works too, as with the other tools.
   The first files through were the event trailer and the ICRI 2026 animations (3 December). All files lists them too.
-- **Videos in the slideshow.** Video and animation shows the video collections (Promo videos, Booth videos, and Artist impressions and animations), one from each in turn.
+- **The video gallery.** Video and animation shows six of the best videos (`VIDEO_GALLERY` in `canto_sync.py`), with the title and credit on the picture as in the photo gallery.
+  - Our picks are in the local `dev/canto-videos.json`: Canto file names in order, each with the point to take its poster from (a share of the video's length, for example 0.3), or null for Canto's own poster. Choose frames without burned-in titles, name captions or subtitles, since the caption sits on the picture.
+  - The sync shows the picks first and tops them up to six: a video tagged "Hub feature" first, then the newest, one from each set uploaded together (same album, same day), films and animations in turn. A pick it can't find is named in the log.
+  - It reads frames straight from Canto's original: the download link gives a signed address that `ffmpeg` can seek in. Without `ffmpeg`, Canto's own posters stay.
+- **The library's shape.** Early in December the staff library lost its "Asset library - Staff" level and "Hero shots" became "Featured images". Collections are now the first two levels below the staff folder, after any wrapper level every album shares, and an album with a parent groups under it. The old and new shapes give the same collections.
+- **Versions of a video.** The gallery and the collections show each video once.
   - Each video shows once, in its best version: tagged "Hub feature" first, then landscape, not a social cut, subtitled, sharpest. Versions are matched by their tidied names, so name new versions like the old ones.
   - A label such as "For project use only" on any version shows on the one the Hub picks.
   - If Canto's poster for a video is a blank frame, the sync takes the liveliest of five frames from the video (it needs `ffmpeg`). For a particular frame, set the video's thumbnail in Canto and run the sync again.
@@ -84,6 +91,7 @@ Updated 3 December 2026, for whoever picks this up next, whether a person or ano
 | `dev/links.json` | Internal document links, including the feedback and share forms |
 | `dev/brandbank-map.json` | Where the brand files sit on the Mac |
 | `dev/canto.env` | Canto and Confluence credentials: never print, copy or commit |
+| `dev/canto-videos.json` | The video gallery's picks and their poster frames |
 | `GO-LIVE.md` | The step-by-step go-live guide |
 | `SHARE-YOUR-PRESENTATION.md` | The Share form wording, review steps and reply templates |
 | `UPLOAD-PLAN.md` | The original Confluence plan |

@@ -575,14 +575,17 @@ const wait=()=>new Promise(r=>setTimeout(r,10));
    {id:'r',name:'Artist impressions and animations',path:'Artist impressions and animations',count:3,href:'https://skao.canto.global/album/r',assets:[vid('v3','Compute and storage'),{title:'A still',src:`/download/attachments/${mediaId}/canto-i1.jpg`,href:'https://skao.canto.global/asset/i1'},vid('v4','SKA-Mid Core Animation')]},
    {id:'b',name:'Booth videos',path:'Booth videos',count:2,href:'https://skao.canto.global/album/b',assets:[vid('v5','SKA-Low animation'),eoy]},
    {id:'t',name:'Telescopes',path:'Telescopes',count:1,href:'https://skao.canto.global/album/t',assets:[vid('v9','Not on this page')]}]};
-  const c=await runCanto('video.html',mix),d=c.window.document,q=x=>d.querySelector(x),qa=x=>[...d.querySelectorAll(x)];
-  assert.deepEqual(qa('.show-slide .show-caption strong').map(e=>e.textContent),['SKAO event trailer 2026','Compute and storage','SKA-Low animation','End of year video 2025','SKA-Mid Core Animation'],'Video and animation: videos only, one from each collection in turn, each once');
+  // Without the sync's run of the best videos (an older manifest): one from each video collection in turn.
+  const old=await runCanto('video.html',mix),od=old.window.document;
+  assert.deepEqual([...od.querySelectorAll('.show-slide .show-caption strong')].map(e=>e.textContent),['SKAO event trailer 2026','Compute and storage','SKA-Low animation','End of year video 2025','SKA-Mid Core Animation'],'Video and animation: videos only, one from each collection in turn, each once');old.window.close();
+  // With it: just those, in the sync's order, with the caption on the picture as in the photo gallery.
+  const reel={...mix,videos:[vid('v4','SKA-Mid Core Animation'),eoy,vid('v1','SKAO event trailer 2026'),{title:'A still',src:`/download/attachments/${mediaId}/canto-i1.jpg`,href:'https://skao.canto.global/asset/i1'},vid('vx','Off-site',{href:'https://evil.example/x'})]};
+  const c=await runCanto('video.html',reel),d=c.window.document,q=x=>d.querySelector(x),qa=x=>[...d.querySelectorAll(x)];
+  assert.deepEqual(qa('.show-slide .show-caption strong').map(e=>e.textContent),['SKA-Mid Core Animation','End of year video 2025','SKAO event trailer 2026'],'the short run of the best videos, in order: no stills, nothing off-site');
   assert.deepEqual(qa('.show-slide .show-kind').map(e=>e.textContent),['For project use only'],'no "Video" label on every slide, but a classification shows');
-  assert(q('.show-under .show-controls')&&!q('.show-stage .show-controls'),'the buttons sit under the picture, beside the caption');
-  assert.equal(q('.show-now strong').textContent,'SKAO event trailer 2026');assert.equal(q('.show-now').getAttribute('aria-hidden'),'true');
-  q('.show-next').click();q('.show-next').click();q('.show-next').click();
-  assert.equal(q('.show-now strong').textContent,'End of year video 2025','the caption under the picture follows the slideshow');assert.equal(q('.show-now .show-kind').textContent,'For project use only');
-  assert.equal(q('.show-prev').getAttribute('aria-label'),'Previous video');assert(qa('.show-dots button')[0].getAttribute('aria-label').startsWith('Show video 1: SKAO event trailer'));
+  assert(q('.show-stage .show-controls')&&!q('.show-under')&&!q('.show-now'),'the title, credit and buttons sit on the picture, as in the photo gallery');
+  assert.equal(qa('.show-slide')[1].querySelector('.show-caption small').textContent,'© SKAO');assert.equal(qa('.show-dots button').length,3);
+  assert.equal(q('.show-prev').getAttribute('aria-label'),'Previous video');assert(qa('.show-dots button')[0].getAttribute('aria-label').startsWith('Show video 1: SKA-Mid Core'));
   assert.equal(q('.canto-show').dataset.cantoKind,'video');c.window.close();}
  const cNoVid=await runCanto('video.html',cantoManifest);assert(cNoVid.window.document.querySelector('.canto-show').hidden,'no matching album, nothing shown');assert(cNoVid.window.document.querySelector('.content-body > .task-intro a.button'),'the button stays with the intro');cNoVid.window.close();
  const cNone=await runCanto('media.html',null);assert(cNone.window.document.querySelector('.canto-show').hidden,'no cantoManifest, nothing shown');cNone.window.close();

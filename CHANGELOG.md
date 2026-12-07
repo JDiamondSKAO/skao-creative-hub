@@ -1,5 +1,16 @@
 # Changes
 
+## 2.28.1 A short gallery of our best videos
+
+- **Video and animation shows six videos**, not fifteen: the event trailer, the end-of-year film, SKA-Mid construction 2024, the SKA Regional Centres animation, the SKA-Low first antenna film and the SKA-Mid core render.
+  - The choice is ours. It sits in a small local file, `dev/canto-videos.json`, which names each video and the frame to use as its poster. The Canto sync shows those first and tops them up to six: a video tagged "Hub feature" first, then the newest, one from each set uploaded together.
+  - No more near-repeats: one video from each set, so not three SKA-Mid renders or four ICRI animations.
+  - Each poster is a clean frame without burned-in titles, name captions or subtitles: the stations from above for the end-of-year film, the pedestal on its crane for SKA-Mid construction, the antenna yard for SKA-Low.
+- **The title and credit are back on the picture**, with the buttons, as in the photo gallery. The whole 16:9 frame shows on wider screens; phones get the photo gallery's 4:3.
+- **The Canto sync follows the library's new shape.** Since early December the staff library has no "Asset library - Staff" level on top, and "Hero shots" is now "Featured images". The sync now groups albums the same way either way (SKA-Low, SKA-Mid, Featured images, Promo videos and so on), so the slideshows keep their collections.
+- The sync reads poster frames straight from Canto's original with `ffmpeg`, a few hundred kilobytes each, rather than downloading whole films.
+- Three theme files change from 2.28.0: `page.vm`, `main.js` and `style.css`. Publish the new Canto snapshot as well.
+
 ## 2.28.0 Tidier slide decks and a proper video slideshow
 
 - **Approved slide decks, tidied.**

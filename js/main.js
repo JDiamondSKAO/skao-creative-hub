@@ -1437,6 +1437,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const folderHref = typeof manifest.href === "string" && CANTO.test(manifest.href) ? manifest.href : null;
     if (folderHref) $$(".canto-gallery .canto-open").forEach((a) => { a.href = folderHref; });
     const curated = (Array.isArray(manifest?.highlights) ? manifest.highlights : []).map(asset).filter(Boolean);
+    const reel = (Array.isArray(manifest?.videos) ? manifest.videos : []).map(asset).filter((a) => a && a.video);
     // Drop the folder levels every album shares, so tabs read "Telescopes" rather than "Asset library - Staff / Telescopes".
     const parts = albums.map((al) => al.path.split(" / "));
     let shared = 0;
@@ -1464,15 +1465,6 @@ document.addEventListener("DOMContentLoaded", () => {
         li.append(img, cap); return li;
       });
       ul.replaceChildren(...slides);
-      // Videos: the caption sits under the whole frame, clear of a film's own titles and lower thirds.
-      // Each slide keeps its caption for screen readers; this line repeats the current one for the eye.
-      // The buttons move beside it too, so nothing covers the picture.
-      let now = slot.querySelector(".show-now");
-      if (onlyVideo && !now) {
-        const under = document.createElement("div"); under.className = "show-under";
-        now = document.createElement("div"); now.className = "show-now"; now.setAttribute("aria-hidden", "true");
-        under.append(now, slot.querySelector(".show-controls")); stage.after(under);
-      }
       const marks = items.map((a, i) => {
         const b = document.createElement("button"); b.type = "button"; b.setAttribute("aria-label", `Show ${a.video ? "video" : "image"} ${i + 1}: ${a.title}`);
         b.addEventListener("click", () => { show(i); stop(true); }); return b;
@@ -1483,7 +1475,6 @@ document.addEventListener("DOMContentLoaded", () => {
         at = (i + items.length) % items.length;
         slides.forEach((li, n) => { const on = n === at; li.classList.toggle("is-on", on); li.setAttribute("aria-hidden", String(!on)); });
         marks.forEach((b, n) => b.setAttribute("aria-current", n === at ? "true" : "false"));
-        if (onlyVideo && now) now.replaceChildren(...[...slides[at].querySelector(".show-caption").children].map((e) => e.cloneNode(true)));
         [at, (at + 1) % items.length].forEach((n) => { const img = slides[n].querySelector("img"); if (img.dataset.src) { img.src = img.dataset.src; delete img.dataset.src; } });
       }
       const tick = () => { clearTimeout(timer); if (!paused && !hold) timer = setTimeout(() => { show(at + 1); tick(); }, 5200); };
@@ -1531,8 +1522,9 @@ document.addEventListener("DOMContentLoaded", () => {
         list = all; href = folderHref;
       } else {
         const al = matches[0], seen = new Set(), once = (a) => !seen.has(a.src) && seen.add(a.src);
-        if (slot.dataset.cantoKind === "video") {
-          // Video and animation: one from each collection in turn (films, booth videos, animations), so the mix shows.
+        if (slot.dataset.cantoKind === "video" && reel.length) list = reel.filter(once);  // Video and animation: the sync's short run of the best videos, in order
+        else if (slot.dataset.cantoKind === "video") {
+          // An older manifest without that run: one from each collection in turn (films, booth videos, animations).
           const pools = matches.map((m) => m.assets.filter((a) => a.video));
           list = [];
           for (let i = 0; pools.some((p) => p[i]); i++) pools.forEach((p) => { if (p[i] && once(p[i])) list.push(p[i]); });

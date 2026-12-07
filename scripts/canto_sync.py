@@ -18,8 +18,11 @@ against SKAO's Canto showed (September 2026):
   long side for any size above 800, so that is fetched first.
 Albums are grouped into collections by path (e.g. "Image bank - Staff/SKA-Low").
 Videos (December 2026): each shows once, in its best version (landscape, not a social cut, subtitled, sharpest),
-under its tidied file name. A video whose Canto poster is a blank opening frame gets the liveliest of a few frames
-from the video itself (needs ffmpeg; without it Canto's poster stays).
+under its tidied file name. Video and animation shows a short gallery of the best (VIDEO_GALLERY, six): the videos
+named in dev/canto-videos.json first, in that order, each with the frame to use as its poster, then one from each
+upload batch, tagged first, then newest. Otherwise a video keeps Canto's poster, unless that is a blank opening
+frame, when it gets the liveliest of a few frames from the video. Frames are read straight from Canto's signed
+original with ffmpeg (seeking, so only a little of each file is fetched); without ffmpeg, Canto's posters stay.
 
 Environment
   CANTO_DOMAIN        subdomain, e.g. "skao"
@@ -36,8 +39,11 @@ Environment
                       kind (videos, images, documents), uploaded in the last CANTO_NEW_DAYS days (default 90), are also
                       listed in the manifest as "new": the homepage's Just added shows them beside the Hub's own files.
   CANTO_POOL          newest assets considered per album (default 100)
-  CANTO_GROUP_DEPTH   path levels below the folder that define a collection (default 3)
-  CANTO_ORDER         collections to list first, comma-separated (default "SKA-Low,SKA-Mid,Hero shots,Promo videos")
+  CANTO_GROUP_DEPTH   path levels below the folder that define a collection (default 2), after a wrapper folder all
+                      albums share
+  CANTO_ORDER         collections to list first, comma-separated (default "SKA-Low,SKA-Mid,Featured images,Hero shots,Promo videos")
+  CANTO_VIDEOS        the gallery's picks (default dev/canto-videos.json): {"videos": {"Canto file name.mp4": 0.4, ...}},
+                      in order, each with the point to take its poster from (a share of its length), or null for Canto's
   CANTO_OAUTH_URL     token endpoint, default https://oauth.canto.global/oauth/api/oauth2/token
   CANTO_MIN_ASSETS    leave out collections with fewer images or videos than this (default 3)
   CONFLUENCE_BASE     e.g. https://confluence.skatelescope.org
@@ -59,6 +65,7 @@ from urllib.request import Request, HTTPRedirectHandler, HTTPSHandler, build_ope
 from urllib.parse import urlsplit
 from urllib.error import HTTPError, URLError
 from statistics import fmean, pstdev
+from itertools import zip_longest
 import getpass, io, json, os, re, shutil, ssl, subprocess, sys, tempfile, time, uuid
 
 MANIFEST = 'canto-showcase.json'
@@ -86,6 +93,12 @@ def _tls_context():
         return ssl.create_default_context()
 
 _opener = build_opener(HTTPSHandler(context=_tls_context()), _DropAuthOnRedirect)
+
+class _NoRedirect(HTTPRedirectHandler):
+    """Stop at a redirect, so its Location can be read (it comes back as an HTTPError)."""
+    def redirect_request(self, *args, **kwargs): return None
+
+_no_redirect = build_opener(HTTPSHandler(context=_tls_context()), _NoRedirect)
 
 def http(method, url, headers=None, data=None, retries=4):
     """HTTP with retry and backoff on 429 and 5xx, honouring Retry-After."""
@@ -166,6 +179,21 @@ class Canto:
                 continue
         return None
 
+    def video_source(self, asset):
+        """An address ffmpeg can seek in. Canto's download link answers, given the token, with a short-lived signed
+        address for the original, so a frame costs a few hundred kilobytes rather than the whole film. None if not."""
+        url = (asset.get('url') or {}).get('download')
+        if not url: return None
+        self._auth()
+        try:
+            _no_redirect.open(Request(url, headers={'Authorization': f'Bearer {self.token}'}), timeout=60).close()
+        except HTTPError as e:
+            loc = e.headers.get('Location') if e.code in (301, 302, 303, 307, 308) else None
+            return loc if loc and loc.startswith('https://') else None
+        except URLError:
+            return None
+        return None
+
 # ---------- Selection and manifest (pure, covered by --self-test) ----------
 
 def norm(path): return '/'.join(p.strip().lower() for p in str(path or '').split('/') if p.strip())
@@ -202,12 +230,18 @@ def is_image(asset):
 def tidy_segment(seg):
     return re.sub(r'\s+-\s+Staff$', '', seg.strip(), flags=re.I)
 
-def collections(albums, folder_path, depth=3, order=None):
-    """Group albums into collections by the first `depth` path levels below the folder."""
+def collections(albums, folder_path, depth=2, order=None):
+    """Group albums into collections by the first `depth` path levels below the folder ("Image bank - Staff / SKA-Low"
+    makes "SKA-Low"), after any wrapper level every album shares (the library had "Asset library - Staff" on top until
+    December 2026). An album is never a collection of its own when it has a parent: "Featured images / Drone
+    composite" groups under "Featured images"."""
+    paths = [[p for p in display_path(a.get('namePath'), folder_path).split(' / ') if p] for a in albums]
+    shared = 0
+    while paths and all(len(p) - shared > 2 for p in paths) and len({p[shared] for p in paths}) == 1: shared += 1
     groups = {}
-    for a in albums:
-        parts = [p for p in display_path(a.get('namePath'), folder_path).split(' / ') if p]
-        key = tuple(parts[:depth]) or (a.get('name') or 'Album',)
+    for a, full in zip(albums, paths):
+        parts = full[shared:]
+        key = tuple(parts[:max(1, min(depth, len(parts) - 1))]) or (a.get('name') or 'Album',)
         names = [tidy_segment(p) for p in key]
         label = names[-1] if not re.fullmatch(r'\d{4}', names[-1]) or len(names) < 2 else f'{names[-2]} {names[-1]}'
         g = groups.setdefault(key, {'name': label, 'key': key, 'albums': [], 'size': 0})
@@ -388,6 +422,34 @@ def version_rank(asset, feature_tag):
     return (is_featured(asset, feature_tag), is_landscape(asset), not social, bool(SUBTITLED.search(NO_SUBS.sub(' ', name))),
             min(long_side(asset), 3840), str(asset.get('time') or ''))
 
+VIDEO_GALLERY = 6  # Video and animation shows a short run of the best videos
+
+def is_animation(asset):
+    return bool(re.search(r'animation', text_of(asset), re.I))
+
+def batch_of(asset, album_id):
+    """Videos put in one album on one day are usually one project's set (four animations made for one talk, three
+    renders of SKA-Mid), so the gallery takes one from each."""
+    return (str(album_id), str(asset.get('time') or '')[:8])
+
+def video_gallery(cands, feature_tag, picks=()):
+    """The Video and animation slideshow's order: [(asset, album_id)], longer than it shows, for spares.
+    cands is the best version of each eligible video, once each. Videos named in picks (Canto file names) come
+    first, in that order. Then one from each other upload batch (a tagged one, else the strongest by score), tagged
+    first and then newest, films and animations in turn."""
+    by_name = {}
+    for a, al in cands: by_name.setdefault(str(a.get('name') or ''), (a, al))
+    chosen = [by_name[n] for n in dict.fromkeys(picks) if n in by_name]
+    taken = {batch_of(a, al) for a, al in chosen}
+    batches = {}
+    for a, al in cands:
+        if batch_of(a, al) not in taken: batches.setdefault(batch_of(a, al), []).append((a, al))
+    reps = [max(b, key=lambda c: (is_featured(c[0], feature_tag), score(c[0], feature_tag))) for b in batches.values()]
+    rank = lambda c: (is_featured(c[0], feature_tag), str(c[0].get('time') or ''))
+    films = sorted((c for c in reps if not is_animation(c[0])), key=rank, reverse=True)
+    anims = sorted((c for c in reps if is_animation(c[0])), key=rank, reverse=True)
+    return chosen + [c for pair in zip_longest(films, anims) for c in pair if c]
+
 def best_versions(videos, feature_tag):
     """{family key: id of the version to show}."""
     best = {}
@@ -529,19 +591,19 @@ def liveliness(jpeg):
     filled = sum(1 for st in stats if st.stddev[0] > 8 or st.mean[0] > 60) / len(stats)
     return colour + ImageStat.Stat(grey).stddev[0] / 2 + 40 * filled
 
-def frames_from(video, spots=POSTER_SPOTS):
-    """JPEG frames at the given fractions of a video's length; [] without ffmpeg and ffprobe, or if it can't be read."""
+def frames_at(src, spots=POSTER_SPOTS):
+    """JPEG frames at the given shares of a video's length. src is a file path or an address ffmpeg can seek in.
+    [] without ffmpeg and ffprobe, or if the video can't be read."""
     ffmpeg, ffprobe = shutil.which('ffmpeg'), shutil.which('ffprobe')
-    if not (video and ffmpeg and ffprobe): return []
+    if not (src and ffmpeg and ffprobe): return []
+    try:
+        probe = subprocess.run([ffprobe, '-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', str(src)],
+                               capture_output=True, text=True, timeout=120)
+        length = float(probe.stdout.strip())
+    except (ValueError, OSError, subprocess.SubprocessError):
+        return []
+    out = []
     with tempfile.TemporaryDirectory() as tmp:
-        src = Path(tmp) / 'video'; src.write_bytes(video)
-        try:
-            probe = subprocess.run([ffprobe, '-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', str(src)],
-                                   capture_output=True, text=True, timeout=120)
-            length = float(probe.stdout.strip())
-        except (ValueError, OSError, subprocess.SubprocessError):
-            return []
-        out = []
         for i, at in enumerate(spots):
             jpg = Path(tmp) / f'{i}.jpg'
             try:
@@ -550,7 +612,14 @@ def frames_from(video, spots=POSTER_SPOTS):
             except (OSError, subprocess.SubprocessError):
                 continue
             if jpg.exists() and jpg.stat().st_size: out.append(jpg.read_bytes())
-        return out
+    return out
+
+def frames_from(video, spots=POSTER_SPOTS):
+    """frames_at for a video held in memory (a download, when Canto gives no address to seek in)."""
+    if not video: return []
+    with tempfile.TemporaryDirectory() as tmp:
+        src = Path(tmp) / 'video'; src.write_bytes(video)
+        return frames_at(src, spots)
 
 # ---------- Confluence ----------
 
@@ -607,9 +676,9 @@ def run(args):
     asset_url, album_url, folder_url = env('CANTO_ASSET_URL') or asset_url, env('CANTO_ALBUM_URL') or album_url, env('CANTO_FOLDER_URL') or folder_url
     log('Links open ' + (f'the "{portal}" portal' if portal else 'the Canto library (staff need a Canto login)'))
     pool_size, min_assets = int(env('CANTO_POOL', 100)), int(env('CANTO_MIN_ASSETS', 3))
-    preferred = [o.strip() for o in (env('CANTO_ORDER') or 'SKA-Low,SKA-Mid,Hero shots,Promo videos').split(',')]
+    preferred = [o.strip() for o in (env('CANTO_ORDER') or 'SKA-Low,SKA-Mid,Featured images,Hero shots,Promo videos').split(',')]
     albums = select_albums(canto.albums(), folder)
-    groups = collections(albums, folder, int(env('CANTO_GROUP_DEPTH', 3)), preferred)
+    groups = collections(albums, folder, int(env('CANTO_GROUP_DEPTH', 2)), preferred)
     log(f'{len(albums)} albums under "{folder}", in {len(groups)} collections')
     pools = {al['id']: canto.album_assets(al['id'], pool_size) for g in groups for al in g['albums']}
     link = lambda album_id, asset: asset_link(domain, asset, album_id, asset_url)
@@ -685,23 +754,54 @@ def run(args):
                         'when': canto_when(a.get('time')), 'href': link(al['id'], a), 'album': tidy_segment(str(al.get('name') or '')),
                         'albumHref': album_url.format(domain=domain, id=al['id'])} for a, al in fresh]
     log(f'  Just added: {len(fresh)} tagged "{feature}" in the last {days} days' + (': ' + ', '.join(i['title'] for i in manifest['new']) if fresh else ''))
-    files = {}
-    for aid, asset in sources.items():
-        thumb = f'{THUMB_PREFIX}{re.sub(r"[^A-Za-z0-9_-]", "", aid)}.jpg'
-        if thumb in files: continue
+    def poster(asset, at=None):
+        """A video's picture: the frame at `at` (a share of its length) when one is set, else Canto's poster, or the
+        liveliest of a few frames when Canto's is a blank opening frame."""
         raw = canto.preview_bytes(asset)
-        if raw and is_video(asset) and spread(raw) < BLANK_POSTER:
-            frames = frames_from(canto.video_bytes(asset))
-            if frames:
-                raw = max(frames, key=liveliness)
-                log(f'  Poster for "{title_for(asset)}": a frame from the video, as its Canto poster is blank')
+        if at is None and not (raw and spread(raw) < BLANK_POSTER): return raw
+        spots = (float(at),) if at is not None else POSTER_SPOTS
+        frames = frames_at(canto.video_source(asset), spots) or frames_from(canto.video_bytes(asset), spots)
+        if not frames:
+            log(f'  Poster for "{title_for(asset)}": Canto\'s, as no frame could be read (is ffmpeg installed?)'); return raw
+        log(f'  Poster for "{title_for(asset)}": ' + (f'the frame at {float(at):.0%}' if at is not None else 'a frame from the video, as its Canto poster is blank'))
+        return frames[0] if at is not None else max(frames, key=liveliness)
+    thumb_of = lambda aid: f'{THUMB_PREFIX}{re.sub(r"[^A-Za-z0-9_-]", "", str(aid))}.jpg'
+    files = {}
+    # Video and animation: a short run of the best videos, Comms' picks first (dev/canto-videos.json), each with a
+    # poster that suits the slideshow, and no two that look alike.
+    picks_file = Path(env('CANTO_VIDEOS') or Path(__file__).resolve().parents[1] / 'dev' / 'canto-videos.json')
+    picks = json.loads(picks_file.read_text()).get('videos', {}) if picks_file.is_file() else {}
+    vcands, ids = [], set()
+    for g in groups:
+        if not re.search(r'video|animation', g['name'], re.I): continue
+        for al in g['albums']:
+            for a in pools[al['id']]:
+                if is_video(a) and eligible(a, True) and best.get(family_key(a)) == str(a['id']) and str(a['id']) not in ids:
+                    ids.add(str(a['id'])); vcands.append((a, al['id']))
+    gallery, looks = [], []
+    for a, al in video_gallery(vcands, feature, list(picks)):
+        picked = str(a.get('name') or '') in picks
+        raw = poster(a, picks.get(str(a.get('name') or '')))
+        if not raw: continue
+        data = make_thumb(raw, width); fp = fingerprint(data)
+        if not picked and fp is not None and any(bin(x ^ y).count('1') <= 10 for seen in looks for x, y in zip(fp, seen)): continue
+        files[thumb_of(a['id'])] = data; gallery.append(item(a, al)); sources.pop(str(a['id']), None)
+        if fp is not None: looks.append(fp)
+        if len(gallery) >= VIDEO_GALLERY: break
+    manifest['videos'] = gallery
+    missing = [n for n in picks if n not in {str(a.get('name') or '') for a, _ in vcands}]
+    log(f'  Video gallery: {len(gallery)}: ' + ', '.join(i['title'] for i in gallery) + (f' ({len(missing)} picks not found: {", ".join(missing)})' if missing else ''))
+    for aid, asset in sources.items():
+        thumb = thumb_of(aid)
+        if thumb in files: continue
+        raw = poster(asset) if is_video(asset) else canto.preview_bytes(asset)
         if raw: files[thumb] = make_thumb(raw, width)
     # Drop entries whose image could not be fetched, then near-identical images (crops, re-exports, copies in other albums).
     prints = {name: fingerprint(data) for name, data in files.items()}
     for al in manifest['albums']: al['assets'] = distinct([i for i in al['assets'] if i['thumb'] in files], prints, per_album)
     manifest['albums'] = [al for al in manifest['albums'] if al['assets']]
     manifest['highlights'] = distinct([i for i in manifest['highlights'] if i['thumb'] in files], prints, HIGHLIGHTS)
-    used = {i['thumb'] for al in manifest['albums'] for i in al['assets']} | {i['thumb'] for i in manifest['highlights']}
+    used = {i['thumb'] for al in manifest['albums'] for i in al['assets']} | {i['thumb'] for i in manifest['highlights']} | {i['thumb'] for i in manifest['videos']}
     files = {k: v for k, v in files.items() if k in used}
     body = json.dumps(manifest, indent=1).encode()
     if '--dry-run' in args:
@@ -725,7 +825,7 @@ def publish(args):
     if args.get('--env'): load_env(args['--env'])
     folder = Path(args['--publish'] if isinstance(args['--publish'], str) else 'build/canto')
     body = (folder / MANIFEST).read_bytes(); manifest = json.loads(body)
-    items = [a for al in manifest.get('albums', []) for a in al['assets']] + manifest.get('highlights', [])
+    items = [a for al in manifest.get('albums', []) for a in al['assets']] + manifest.get('highlights', []) + manifest.get('videos', [])
     pages = {a['src'].split('/')[3] for a in items}  # /download/attachments/<page>/<name>
     if len(pages) != 1: sys.exit(f'The manifest points at {len(pages)} pages, not one.')
     page_id, names = pages.pop(), sorted({a['thumb'] for a in items})
@@ -765,9 +865,14 @@ def self_test():
              {'id': 'e1', 'name': 'Vienna', 'namePath': 'Staff media library/Asset library - Staff/Events - Staff/2025/Vienna', 'size': 70, 'time': '2025'},
              {'id': 'e2', 'name': 'Launch', 'namePath': 'Staff media library/Asset library - Staff/Events - Staff/2026/Launch', 'size': 9, 'time': '2026'},
              {'id': 'h1', 'name': 'Dusk', 'namePath': 'Staff media library/Asset library - Staff/Image bank - Staff/Hero shots/Dusk', 'size': 5, 'time': '2024'}]
-    groups = collections(staff, 'Staff media library', 3, ['SKA-Low', 'Hero shots'])
+    groups = collections(staff, 'Staff media library', 2, ['SKA-Low', 'Hero shots'])
     assert [g['name'] for g in groups] == ['SKA-Low', 'Hero shots', 'Events 2026', 'Events 2025'], [g['name'] for g in groups]
     assert groups[0]['size'] == 35 and len(groups[0]['albums']) == 2
+    flat = [{**a, 'namePath': a['namePath'].replace('Asset library - Staff/', '').replace('Image bank - Staff/Hero shots', 'Featured images')} for a in staff]
+    flat.append({'id': 'g1', 'name': 'G20 - Media visit', 'namePath': 'Staff media library/Events - Staff/2025/09.2025 G20 site visit/G20 - Media visit', 'size': 36, 'time': '2025'})
+    regrouped = collections(flat, 'Staff media library', 2, ['SKA-Low', 'Featured images'])
+    assert [g['name'] for g in regrouped] == ['SKA-Low', 'Featured images', 'Events 2026', 'Events 2025'], ('the same collections without the wrapper, and an album under its parent', [g['name'] for g in regrouped])
+    assert sum(len(g['albums']) for g in regrouped if g['name'] == 'Events 2025') == 2, 'a nested event album stays with its year'
     vid = build_manifest([(albums[0], [{'id': 'v2', 'name': 'Zoom.mp4', 'scheme': 'video'}])], 'skao', '1', 'x')
     assert vid['albums'][0]['assets'][0]['kind'] == 'video'
     # Curation
@@ -861,7 +966,18 @@ def self_test():
               {**film, 'id': 'i2', 'name': 'SKA-Mid impact video (subs) (1).mp4', 'width': 1920, 'height': 1080}]
     assert list(best_versions(impact, 'Hub feature').values()) == ['i2'], 'the subtitled copy wins a tie'
     assert family_key({'name': 'SKA-Low Core Animation.mp4'}) != family_key({'name': 'SKA-Mid Core Animation.mp4'})
-    assert frames_from(b'') == []
+    assert frames_from(b'') == [] and frames_at(None) == [] and frames_at('') == []
+    # The gallery: picks first, in order; then one per upload batch, tagged then newest, films and animations in turn.
+    trailer_ = ({**film, 'id': 't1', 'name': 'Trailer.mp4', 'width': 1920, 'height': 1080, 'time': '20261203120000000', 'tag': ['Hub feature']}, 'P')
+    icri = [({**film, 'id': f'c{i}', 'name': f'Chart {i}.mp4', 'width': 1920, 'height': 1080, 'time': '20261203110000000', 'tag': ['Hub feature', 'animation']}, 'N') for i in range(4)]
+    renders = [({**film, 'id': f'r{i}', 'name': f'SKA-Mid {w} Animation.mp4', 'width': 1920, 'height': 1080, 'time': '20260624100000000', 'description': 'A long description of the SKA-Mid dishes at the core, rendered.'}, 'N') for i, w in enumerate(['Core', 'Zoom-out', 'Dish'])]
+    yir = ({**film, 'id': 'y1', 'name': 'End of year video 2025 (1080p).mp4', 'width': 1920, 'height': 1080, 'time': '20251210100000000'}, 'B')
+    order = [a['id'] for a, _ in video_gallery([trailer_, yir] + icri + renders, 'Hub feature')]
+    assert order[:2] == ['t1', 'c0'] and len(order) == 4, ('tagged first, one of each batch, films and animations in turn', order)
+    assert sum(1 for i in order if i.startswith('r')) == 1, 'one of the three SKA-Mid renders'
+    picked = [a['id'] for a, _ in video_gallery([trailer_, yir] + icri + renders, 'Hub feature', ['SKA-Mid Dish Animation.mp4', 'Missing.mp4', 'End of year video 2025 (1080p).mp4'])]
+    assert picked[:2] == ['r2', 'y1'] and not any(i in ('r0', 'r1') for i in picked), ('picks lead in their order and stand for their batch', picked)
+    assert is_animation(icri[0][0]) and not is_animation(trailer_[0]) and batch_of(*renders[0]) == batch_of(*renders[2])
     try:
         from PIL import Image, ImageDraw
         def frame(colour, bars):
