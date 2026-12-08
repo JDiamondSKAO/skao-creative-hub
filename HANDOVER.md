@@ -6,8 +6,8 @@ Updated 8 December 2026, for whoever picks this up next, whether a person or ano
 
 ## Where things stand
 
-- **Live.** Theme **2.29.0** runs on the Scroll Viewport site for the Confluence space `CRH` (uploaded 8 December; the live `main.js` address ends `?v=3a924c237d`). Its Canto snapshot (made 7 December) was published the same day. Version 1.1 of the SKAO slide deck is on Slide deck and template. Branch `main` holds the latest release, and each release is tagged.
-- **2.29.1 is packaged:** each deck's topic pill has a soft tint of its colour and a small icon, and the topic filters show the same icons. Upload `page.vm`, `main.js` and `style.css` from `release/go-live/theme/`; nothing needs publishing. Once it's live, the `main.js` address ends `?v=48f7e1740d`.
+- **Live.** Theme **2.29.1** runs on the Scroll Viewport site for the Confluence space `CRH` (uploaded 8 December; the live `main.js` address ends `?v=48f7e1740d`). The Canto snapshot made on 7 December was published the same day. Each deck's topic pill has a soft tint of its colour and a small icon, and the topic filters show the same icons. Version 1.1 of the SKAO slide deck is on Slide deck and template. Branch `main` holds the latest release, and each release is tagged.
+- **2.29.2 is packaged:** Video and animation gets the photo gallery's slow zoom. Every slideshow's first slide used to sit still for its first five seconds, which showed most on that page, where the gallery is the first thing you see. Upload `page.vm`, `main.js` and `style.css` from `release/go-live/theme/`; nothing needs publishing. Once it's live, the `main.js` address ends `?v=8ff373a272`.
 - **What 2.29.0 brought:**
   - Approved slide decks can be tagged, and the tags are filters (below).
   - The SKAO slide deck says when it was last updated, beside the slides and in the banner on Approved slide decks.

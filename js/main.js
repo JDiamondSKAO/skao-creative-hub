@@ -1534,6 +1534,9 @@ document.addEventListener("DOMContentLoaded", () => {
       slot.addEventListener("focusin", () => { hold = true; clearTimeout(timer); });
       slot.addEventListener("focusout", (e) => { if (!slot.contains(e.relatedTarget)) { hold = false; tick(); } });
       document.addEventListener("visibilitychange", () => { hold = document.hidden; tick(); });
+      // Let the browser draw the slides once before the first one turns on, so it fades in and starts its slow zoom
+      // like every other slide. Turned on straight away, it would sit still for its first five seconds.
+      void ul.offsetWidth;
       show(0); sync(); tick();
     };
     // The page's "Open the Canto library" button moves under the slideshow, so it sits with what it opens.

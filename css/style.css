@@ -1487,6 +1487,9 @@ body .content-body a.dl-file:any-link {justify-content:flex-start;min-width:122p
 .show-tags {display:flex;flex-wrap:wrap;gap:6px;margin-bottom:2px;}
 /* Video and animation: captions on the picture as in the photo gallery, with the whole 16:9 frame on wider screens */
 @media(min-width:701px){.canto-show[data-canto-kind="video"] .show-stage {aspect-ratio:16/9;max-height:none;}}
+/* The video gallery's stage is narrower than the photos' wide one and its frames are calmer, so its slow zoom goes a
+   little further, to move about as much on screen (2.29.2). */
+@media(prefers-reduced-motion:no-preference){.canto-show[data-canto-kind="video"] .show-slide.is-on img {transform:scale(1.075);}}
 .show-controls {position:absolute;right:14px;bottom:16px;z-index:2;display:flex;gap:6px;}
 .show-controls button {display:grid;place-items:center;width:36px;height:36px;padding:0;border:1px solid #ffffff4d;border-radius:50%;background:#0b0e1a8c;color:#fff;font-size:1.25rem;line-height:1;cursor:pointer;backdrop-filter:blur(6px);transition:background-color var(--t-fast) var(--ease-soft),transform var(--t-fast) var(--ease-out);}
 .show-controls button:hover {background:#0b0e1acc;}

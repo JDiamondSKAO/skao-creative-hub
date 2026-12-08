@@ -1,5 +1,11 @@
 # Changes
 
+## 2.29.2 The video gallery moves like the photos
+
+- **Video and animation now has the same slow zoom as the photo gallery.** Its first slide used to sit still: it was turned on before the browser had drawn it, so its zoom had nowhere to start from, and on this page the gallery is the first thing you see. Every slideshow's first slide now fades in and starts its zoom straight away, on the photo gallery too.
+- The video gallery's zoom goes a little further (to 1.075 rather than 1.06), so it moves about as much on screen as the photos' wider gallery. With reduced motion switched on, neither moves.
+- Three theme files change from 2.29.1: `page.vm` (its file stamp only), `main.js` and `style.css`.
+
 ## 2.29.1 Topics you can spot at a glance
 
 - **Each deck's topic is a little more visual.** Its pill on the card now has a soft tint of the topic's colour and a small icon, and the topic filters show the same icon: a dish for About the SKAO, a ringed planet for Science, a leaf for Sustainability, a hard hat for Construction progress, a network for SRCNet, people for Working with local communities and layers for Specialised topics. The colours stay cool, so no topic reads as a status. The icons are set per topic in `brandkit.py` and drawn in `style.css`.
