@@ -1,5 +1,12 @@
 # Changes
 
+## 2.29.1 Topics you can spot at a glance
+
+- **Each deck's topic is a little more visual.** Its pill on the card now has a soft tint of the topic's colour and a small icon, and the topic filters show the same icon: a dish for About the SKAO, a ringed planet for Science, a leaf for Sustainability, a hard hat for Construction progress, a network for SRCNet, people for Working with local communities and layers for Specialised topics. The colours stay cool, so no topic reads as a status. The icons are set per topic in `brandkit.py` and drawn in `style.css`.
+- **One main theme per deck for now.** The Timeline tag came off the two science talks, so the Tags line no longer shows. Tags still work if they're wanted again.
+- `add_deck.py` still labels a deck and adds its cover if Confluence refuses the second write of its details.
+- Three theme files change from 2.29.0: `page.vm`, `main.js` and `style.css`. The Canto snapshot doesn't change.
+
 ## 2.29.0 Tags for slide decks, and the slide deck's date
 
 - **Approved slide decks can be tagged**, after feedback from the Science team. Tags are keywords, such as Science, Technology, International or Timeline, and a deck can have several.

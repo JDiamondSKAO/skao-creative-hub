@@ -437,6 +437,8 @@ const wait=()=>new Promise(r=>setTimeout(r,10));
    assert.deepEqual([...card('Green Generation, ICRI 2026').querySelectorAll('.deck-tag')].map(e=>e.textContent),['International','Timeline']);
    assert.equal(card('A journey through time').querySelectorAll('.deck-tag').length,0,'the approved label is the Hub\'s, not a tag');
    assert.deepEqual(gqa('.type-chips button').map(b=>b.textContent),['All 3','About the SKAO 1','Science 1','Sustainability 1','Big lift 1','International 1','SKA-Low 1','Timeline 2'],'topics first, then the tags, one filter per name');
+   assert.deepEqual(['SKA Science Overview','Green Generation, ICRI 2026','A journey through time'].map(t=>card(t).querySelector('.deck-topic').dataset.icon),['planet','leaf','dish'],'each topic pill carries its topic\'s icon');
+   assert.equal(gq('.type-chips [data-topic-filter="Science"]').dataset.icon,'planet','a topic filter shows the same icon');assert(!gq('.type-chips [data-topic-filter="Timeline"]').dataset.icon&&!gq('.type-chips [data-topic-filter="all"]').dataset.icon,'tags and All have no icon');
    assert(gq('.type-chips .chip-break + .chip-row-label')&&gq('.type-chips .chip-row-label').textContent==='Tags'&&gq('.type-chips button[data-kind="tag"]'),'the tags start their own line, after a quiet label');assert.equal(gq('.type-chips').getAttribute('aria-label'),'Show a topic or tag');
    const shown=()=>gqa('.deck').filter(li=>!li.hidden).map(li=>li.querySelector('.deck-title').textContent).sort();
    gq('.type-chips [data-topic-filter="Timeline"]').click();assert.deepEqual(shown(),['Green Generation, ICRI 2026','SKA Science Overview'],'a tag filters the decks');

@@ -73,15 +73,16 @@ DOWNLOAD_GROUPS = {
  # The template page shows the slide deck in its own card (slidekit), so the list keeps to the template versions.
  'standard-template.html': [
   {'group': 'Slide deck', 'match': 'slide[\\s_-]*deck', 'hide': True}],
+ # Each topic has a small icon on its pill and filter (css/style.css, [data-icon]).
  'master-deck.html': [
-  {'group': 'About the SKAO', 'match': 'about|master|overview|introduc|briefing|press|media|colloquium|exhibition|samagam'},
-  {'group': 'Science', 'match': 'science'},
+  {'group': 'About the SKAO', 'match': 'about|master|overview|introduc|briefing|press|media|colloquium|exhibition|samagam', 'icon': 'dish'},
+  {'group': 'Science', 'match': 'science', 'icon': 'planet'},
   # Sustainability sits third, so it takes the teal: a cool colour that still reads as its own.
-  {'group': 'Sustainability', 'match': 'sustainab|green|climate|carbon|net[\\s_-]*zero'},
-  {'group': 'Construction progress', 'match': 'construction|progress'},
-  {'group': 'SRCNet', 'match': 'srcnet|rcn'},
-  {'group': 'Working with local communities', 'match': 'communit'},
-  {'group': 'Specialised topics', 'match': '.'}],
+  {'group': 'Sustainability', 'match': 'sustainab|green|climate|carbon|net[\\s_-]*zero', 'icon': 'leaf'},
+  {'group': 'Construction progress', 'match': 'construction|progress', 'icon': 'hardhat'},
+  {'group': 'SRCNet', 'match': 'srcnet|rcn', 'icon': 'network'},
+  {'group': 'Working with local communities', 'match': 'communit', 'icon': 'people'},
+  {'group': 'Specialised topics', 'match': '.', 'icon': 'layers'}],
  'memos.html': [
   {'group': 'Memos', 'match': 'memo'},
   {'group': 'Reports', 'match': 'report'}],

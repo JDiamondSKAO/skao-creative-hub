@@ -2062,8 +2062,21 @@ select {-webkit-appearance:none;appearance:none;background-image:var(--select-ch
 .deck-cover.has-image .deck-slide {visibility:hidden;}
 .deck-body {grid-area:body;min-width:0;}
 .content-body .deck-kicker {display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:0;}
-.deck-topic {display:inline-flex;align-items:center;gap:7px;padding:3px 11px 3px 9px;border-radius:999px;background:var(--surface);color:var(--ink);font-size:.74rem;font-weight:600;line-height:1.4;}
-.deck-topic:before {content:"";width:7px;height:7px;border-radius:50%;background:var(--c);}
+/* A deck's topic (2.29.1): a soft tint of the topic's colour, with its small icon. Cool hues only, so no topic reads
+   as a status. */
+.deck-topic {display:inline-flex;align-items:center;gap:6px;padding:3px 11px 3px 8px;border:1px solid color-mix(in srgb,var(--c) 24%,transparent);border-radius:999px;background:color-mix(in srgb,var(--c) 9%,var(--bg));color:color-mix(in srgb,var(--c) 70%,var(--ink));font-size:.76rem;font-weight:600;line-height:1.4;}
+.deck-topic:before {content:"";flex:none;width:7px;height:7px;border-radius:50%;background:var(--c);}
+:root.dark .deck-topic {border-color:color-mix(in srgb,var(--c) 45%,transparent);background:color-mix(in srgb,var(--c) 20%,var(--bg));color:color-mix(in srgb,var(--c) 40%,#fff);}
+.deck-topic[data-icon]:before,.deck-library .type-chips button[data-icon]:before {width:14px;height:14px;border-radius:0;-webkit-mask:var(--icon) center/contain no-repeat;mask:var(--icon) center/contain no-repeat;}
+.deck-library .type-chips button[aria-pressed="true"][data-icon]:before {background:currentColor;box-shadow:none;}
+:root.dark .deck-library .type-chips button[data-icon]:not([aria-pressed="true"]):before {background:color-mix(in srgb,var(--c) 65%,#fff);}
+[data-icon="dish"] {--icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 8.5a10 10 0 0 0 11 11z'/%3E%3Cpath d='m11 14 5-5'/%3E%3Ccircle cx='17.3' cy='7.7' r='1.8'/%3E%3C/svg%3E");}
+[data-icon="planet"] {--icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='5.6'/%3E%3Cpath d='M14.85 7.18A10.5 3.6 -24 1 1 6.51 10.9'/%3E%3C/svg%3E");}
+[data-icon="leaf"] {--icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 19.5C4.5 11 9.5 5 20 4c-.5 10.5-6.5 15.5-15 15.5z'/%3E%3Cpath d='M3.5 21 12.5 12'/%3E%3C/svg%3E");}
+[data-icon="hardhat"] {--icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 16.5a8 8 0 0 1 16 0'/%3E%3Cpath d='M2.5 16.5h19v2.5h-19z'/%3E%3Cpath d='M10 8.8V13M14 8.8V13'/%3E%3C/svg%3E");}
+[data-icon="network"] {--icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='5' r='2.2'/%3E%3Ccircle cx='5' cy='18.5' r='2.2'/%3E%3Ccircle cx='19' cy='18.5' r='2.2'/%3E%3Cpath d='M11 6.9 6 16.6M13 6.9l5 9.7M7.2 18.5h9.6'/%3E%3C/svg%3E");}
+[data-icon="people"] {--icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='8' r='3.2'/%3E%3Cpath d='M3 20.5c0-3.6 2.7-6 6-6s6 2.4 6 6'/%3E%3Cpath d='M15.5 4.9a3 3 0 0 1 0 5.6M17.5 14.6c2.1.6 3.5 2.6 3.5 5.9'/%3E%3C/svg%3E");}
+[data-icon="layers"] {--icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3 2.5 8 12 13l9.5-5z'/%3E%3Cpath d='m2.5 12.5 9.5 5 9.5-5M2.5 17l9.5 5 9.5-5'/%3E%3C/svg%3E");}
 .deck-kicker .example-tag {position:static;display:inline-block;}
 /* Tags: a deck's keywords, after its topic, and as filters after the topics */
 .deck-tag {display:inline-flex;align-items:center;padding:2px 9px;border:1px solid var(--line);border-radius:999px;color:var(--muted);font-size:.72rem;font-weight:600;line-height:1.4;}

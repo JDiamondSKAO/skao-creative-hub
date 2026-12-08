@@ -1063,6 +1063,8 @@ document.addEventListener("DOMContentLoaded", () => {
     // Topic colours are cool on purpose: red, orange or green would read as a status (late, at risk, done).
     const TONES = ["#4150c4", "#0b7bb5", "#0f8580", "#6b4fc8", "#2d6f9e", "#5b6475"];
     const topics = [...new Set(rules.map((r) => r.group))];
+    // Each topic's small icon, drawn in its colour on the card's pill and on its filter (css/style.css, [data-icon]).
+    const iconOf = (topic) => rules.find((r) => r.group === topic)?.icon || "";
     const decks = files.filter((f) => !IMAGE.test(String(f.title || "")) && approved(f)).map((f) => {
       const title = String(f.title || ""), href = preview ? null : safeLink(ctx + (f._links?.download || ""));
       if (!preview && !href) return null;
@@ -1097,7 +1099,9 @@ document.addEventListener("DOMContentLoaded", () => {
       if (d.cover) { const img = new Image(); img.alt = ""; img.decoding = "async"; img.loading = "lazy"; img.onload = () => cover.classList.add("has-image"); img.src = d.cover; cover.append(img); }
       // What the talk is: its topic, its title, then where and when it was given.
       const body = make("div", "deck-body"), kicker = make("p", "deck-kicker");
-      kicker.append(make("span", "deck-topic", d.topic));
+      const pill = make("span", "deck-topic", d.topic);
+      if (iconOf(d.topic)) pill.dataset.icon = iconOf(d.topic);
+      kicker.append(pill);
       d.tags.filter((t) => t.toLowerCase() !== d.topic.toLowerCase()).forEach((t) => kicker.append(make("span", "deck-tag", t)));
       if (preview) kicker.append(make("span", "example-tag", "Example"));
       body.append(kicker, make("h3", "deck-title", d.name));
@@ -1137,7 +1141,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (present.length + tagKeys.length > 1) {
       const chip = (key, label, n, kind = "topic") => {
         const b = document.createElement("button"); b.type = "button"; b.dataset.topicFilter = key; b.dataset.kind = kind; b.setAttribute("aria-pressed", String(key === "all"));
-        if (kind === "topic" && key !== "all") b.style.setProperty("--c", toneOf(key));
+        if (kind === "topic" && key !== "all") { b.style.setProperty("--c", toneOf(key)); if (iconOf(key)) b.dataset.icon = iconOf(key); }
         const c = document.createElement("span"); c.textContent = n; b.append(label + " ", c);
         b.addEventListener("click", () => { topic = key; chipBox.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); apply(); });
         return b;
