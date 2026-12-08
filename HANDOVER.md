@@ -6,11 +6,10 @@ Updated 8 December 2026, for whoever picks this up next, whether a person or ano
 
 ## Where things stand
 
-- **Live.** Theme **2.29.1** runs on the Scroll Viewport site for the Confluence space `CRH` (uploaded 8 December; the live `main.js` address ends `?v=48f7e1740d`). The Canto snapshot made on 7 December was published the same day. Each deck's topic pill has a soft tint of its colour and a small icon, and the topic filters show the same icons. Version 1.1 of the SKAO slide deck is on Slide deck and template. Branch `main` holds the latest release, and each release is tagged.
-- **2.29.3 is packaged** (it includes 2.29.2, not uploaded on its own). Upload `page.vm`, `main.js` and `style.css` from `release/go-live/theme/`; nothing needs publishing. Once it's live, the `main.js` address ends `?v=aa9910648e`.
-  - Approved slide decks has a "Before you start" panel beside its intro, with the reuse checks and the invitation to share a talk; they used to sit at the foot of the page. Any inner page can have one: sections marked `data-rail` go into it (`polish.py`).
-  - The slide deck banner stacks properly on phones.
-  - Video and animation gets the photo gallery's slow zoom (2.29.2). Every slideshow's first slide used to sit still for its first five seconds, which showed most on that page, where the gallery is the first thing you see.
+- **Live.** Theme **2.29.3** runs on the Scroll Viewport site for the Confluence space `CRH` (uploaded 8 December; the live `main.js` address ends `?v=aa9910648e`). The Canto snapshot made on 7 December was published the same day. Each deck's topic pill has a soft tint of its colour and a small icon, and the topic filters show the same icons. Video and animation has the photo gallery's slow zoom. Version 1.1 of the SKAO slide deck is on Slide deck and template. Branch `main` holds the latest release, and each release is tagged.
+- **2.29.4 is packaged.** Upload `page.vm` and `style.css` from `release/go-live/theme/` (`main.js` is unchanged); nothing needs publishing. Once it's live, the `main.js` address ends `?v=efcf3f1eb2`.
+  - It takes away the "Before you start" panel that 2.29.3 put beside the intro on Approved slide decks: the owner didn't like it. The reuse advice and the invitation to share a talk are back at the foot of the page. Don't move them into a panel again.
+  - It keeps 2.29.3's fix for the slide deck banner on phones.
 - **What 2.29.0 brought:**
   - Approved slide decks can be tagged, and the tags are filters (below).
   - The SKAO slide deck says when it was last updated, beside the slides and in the banner on Approved slide decks.

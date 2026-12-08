@@ -1,5 +1,11 @@
 # Changes
 
+## 2.29.4 Approved slide decks as it was
+
+- **The "Before you start" panel on Approved slide decks is gone again.** "Before you reuse a deck" and "Given a talk worth sharing?" are back at the foot of the page, as in 2.29.2. The owner preferred the page that way.
+- Kept from 2.29.3: the slide deck banner stacks properly on phones.
+- Two theme files change from 2.29.3: `page.vm` and `style.css`.
+
 ## 2.29.3 Approved slide decks: advice beside the intro
 
 - **Approved slide decks has a "Before you start" panel**, like the section pages, level with the intro. It holds the two things that used to sit at the foot of the page: "Three checks before reusing" (the date, credits and your own copy, asking the speaker, and the formatting guide) and "Given a talk worth sharing?" (with Share your presentation). Both start closed, so the panel stays small, and the slide deck banner and the library keep the full width. The page now ends with the decks, then the next-page link to Share your presentation.
