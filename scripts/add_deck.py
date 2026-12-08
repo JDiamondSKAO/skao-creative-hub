@@ -164,7 +164,13 @@ def main(argv):
     comment = details(args)
     try:
         att = send(deck, comment)
-        if comment and not write_comment(att, comment):
+        # The details went up with the deck. Writing them again as JSON only mends an encoding slip, so if Confluence
+        # refuses that, the deck still gets its label and cover.
+        try:
+            ok = not comment or write_comment(att, comment)
+        except HTTPError:
+            ok = False
+        if not ok:
             print('The details may not show as written. Run this again with --details-only to set them.')
         label(att)
         print(f'Added {deck.name} to Approved slide decks, labelled approved' + (f', with: {comment}' if comment else '') + '.')
