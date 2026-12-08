@@ -183,10 +183,11 @@ def revise(pages,jira,canto):
  # 2.17: fewer, fuller pages. Pages folded into others keep a stub here; gethelp turns them into notes.
  # Approved slide decks: a library of the decks Communications has approved, built by main.js from the
  # files on the page. Each deck's details (speaker, event, audience...) are in its attachment comment.
+ # Sections marked data-rail go into the "Before you start" panel beside the intro (polish.py).
  put('master-deck.html','Approved slide decks',intro('Decks approved by Communications to reuse and adapt. Find one by topic, event or speaker, then download it.',tag='Slide decks')+
   '<div data-deck-library></div>'+
-  '<section class="reading-section deck-reuse"><h2>Before you reuse a deck</h2><ul><li>Check its date: figures change as construction moves on.</li><li>Keep the credits and sources, and save your own copy before you change it.</li><li>Many decks come from talks by staff. Ask the speaker before changing what they say.</li></ul>'
-  '<p>'+link('formatting-slides.html','How to format a presentation')+'</p></section>')
+  '<section class="reading-section" data-rail><h2>Three checks before reusing</h2><ul><li>Check its date: figures change as construction moves on.</li><li>Keep the credits and sources, and save your own copy before you change it.</li><li>Many decks come from talks by staff. Ask the speaker before changing what they say.</li></ul>'
+  +link('formatting-slides.html','How to format a presentation')+'</section>')
  # Site progress: Construction overview for both telescopes, then a page per site for that team's slides.
  # Telescope photos and the newest slides come from the files on each site page (see main.js).
  sites=[('low-slides.html','SKA-Low','LOW','Australia'),('mid-slides.html','SKA-Mid','MID','South Africa')]

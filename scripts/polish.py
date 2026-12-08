@@ -271,7 +271,7 @@ def rail_links(body):
  return re.sub('(' + run + r')(?=\s*</(?:section|div|aside)>)',
   lambda m: '<p class="rail-links">' + re.sub(r'</a>\s*·\s*', '</a>', m.group(1)).strip() + '</p>', body, flags=re.S)
 
-def rail(rest):
+def rail(rest, label='Help with this section'):
  """Status and advice beside the list: headings visible, detail on demand."""
  items = []
  for el in top_level(rest):
@@ -284,7 +284,7 @@ def rail(rest):
   body = re.sub(r'<span class="eyebrow">.*?</span>', '', body, count=1, flags=re.S)
   items.append((title, body))
  if not items: return ''
- out = '<aside class="landing-rail" aria-label="Help with this section">'
+ out = f'<aside class="landing-rail" aria-label="{label}">'
  if items:
   out += ('<div class="rail-guides"><h2 class="rail-title">Before you start</h2>') + ''.join(
    # One item reads open; several start closed, so the panel stays compact beside a short list.
@@ -442,6 +442,19 @@ def revise(pages, meta, jira, canto=''):
   title, body = pages[name]
   if name in landings: body = landing(name, body, pages, summaries)
   pages[name] = (title, body + related(name, pages, summaries))
+ # Interior pages can keep advice in the same "Before you start" panel, level with the intro, while the rest of the
+ # page stays full width: each top-level section marked data-rail becomes one item (Approved slide decks: the reuse
+ # checks and sharing a talk).
+ for name in meta:
+  if name in landings: continue
+  title, body = pages[name]
+  marked = [el for el in top_level(body) if 'data-rail' in el[:120]]
+  if not marked: continue
+  for el in marked: body = body.replace(el, '', 1)
+  m = re.search(r'<div class="task-intro">.*?</div></div>', body, re.S)
+  assert m, f'{name}: a data-rail section needs the page intro to sit beside'
+  body = body[:m.start()] + f'<div class="intro-rail">{m.group(0)}{rail("".join(marked), "Help with this page")}</div>' + body[m.end():]
+  pages[name] = (title, body)
  # Canto slots go in after the landing layout exists, so they never land in the side panel.
  title, body = pages['media.html']
  at = body.find('<div class="landing-layout">')

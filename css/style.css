@@ -1307,6 +1307,11 @@ body .rail-body .rail-links a:any-link:active {transform:scale(.97);}
 .dark .rail-guides:before {background:linear-gradient(90deg,#8e88ff,#c86bd0 50%,#ff85bc);}
 .content-body .rail-title {display:flex;align-items:center;gap:8px;padding:18px 18px 12px;background:linear-gradient(180deg,color-mix(in srgb,var(--magenta) 7%,var(--bg)),var(--bg));color:var(--magenta);font-size:.72rem;letter-spacing:.11em;}
 .dark .content-body .rail-title {background:linear-gradient(180deg,color-mix(in srgb,#ff85bc 10%,var(--bg)),var(--bg));color:#ff85bc;}
+/* Interior pages (2.29.3): "Before you start" level with the intro; the rest of the page stays full width */
+.intro-rail {display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:36px;align-items:start;margin:0 0 28px;}
+.content-body .intro-rail .task-intro {margin:0;}
+.intro-rail .landing-rail {position:static;}
+@media(max-width:1000px){.intro-rail{grid-template-columns:1fr;gap:20px;}}
 @keyframes rail-in {from{opacity:0;transform:translateY(10px);}}
 .landing-rail {animation:rail-in .55s var(--ease-out) .18s both;}
 
@@ -2104,7 +2109,6 @@ body .content-body .deck-actions a.button:any-link,.deck-download[aria-disabled=
 .deck-download:before {content:"";flex:none;width:15px;height:15px;background:currentColor;}
 .deck-download:before {-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14'/%3E%3C/svg%3E") center/contain no-repeat;}
 .deck-download[aria-disabled="true"] {display:inline-flex;align-items:center;border:1px dashed var(--line);background:transparent;color:var(--muted);}
-.content-body .deck-reuse {margin-top:34px;}
 @media(max-width:1100px){.content-body .deck{grid-template-columns:200px minmax(0,1fr);}}
 @media(max-width:800px){.content-body .deck-facts{gap:12px 32px;}}
 @media(max-width:640px){.deck-banner{grid-template-columns:1fr;padding:14px;}.content-body .deck{grid-template-columns:1fr;grid-template-rows:auto 1fr auto;grid-template-areas:"cover" "body" "foot";gap:14px;padding:14px 14px 0;}.deck-foot{margin:0 -14px;padding:12px 14px;}.deck-actions{width:100%;}.deck-actions .button{flex:1;}.deck-library .catalogue-bar{flex-wrap:wrap;}.deck-sort{width:100%;}.deck-sort select{flex:1;}}
@@ -2205,6 +2209,9 @@ body .brandbar a.beta-pill:focus-visible {outline:2px solid #fff;outline-offset:
 @media(max-width:1000px){.deck-hero{grid-template-columns:1fr;gap:24px;padding:32px 24px 26px;}.deck-hero-pic{max-width:560px;}.template-block{grid-template-columns:1fr;}.template-block > .slide-pic{max-width:420px;}}
 @media(max-width:1100px){.deck-banner{grid-template-columns:200px minmax(0,1fr) auto;}}
 @media(max-width:760px){.deck-banner{grid-template-columns:200px minmax(0,1fr);}.deck-banner .button{grid-column:1 / -1;justify-self:start;}.know-grid > div{border-left:0;border-top:1px solid var(--line);padding-top:14px;}.know-grid > div:first-child{border-top:0;}}
+/* Phones: the banner stacks (2.29.3). This has to come after the rules above; the earlier 640px rule lost to them,
+   so on a phone the text was squeezed into a narrow column beside the cover. */
+@media(max-width:640px){.deck-banner{grid-template-columns:1fr;padding:14px;}.deck-banner .button{grid-column:auto;}}
 @media(max-width:560px){.deck-hero{padding:26px 18px 20px;}.content-body .template-page .deck-hero h2{font-size:1.5rem;}.content-body .versions .variant-list{grid-template-columns:1fr;}}
 
 /* Guided tour: one feature at a time, the rest of the page dimmed, a small card beside it. */

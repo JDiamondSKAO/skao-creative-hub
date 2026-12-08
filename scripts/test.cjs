@@ -281,7 +281,7 @@ const wait=()=>new Promise(r=>setTimeout(r,10));
  const st=read('standard-template.html');assert.deepEqual([...st.querySelectorAll('.variant-list li')].map(l=>l.textContent),['Unrestricted','Staff Resources','SKAO Staff Only','For Project Use','Confidential','Strictly Confidential']);
  assert.deepEqual([...read('poster-templates.html').querySelectorAll('.variant-list li')].map(l=>l.textContent),['A0','A1','A2']);
  const decks=read('master-deck.html');assert.equal(decks.querySelector('.page-head h1').textContent,'Approved slide decks');assert(!decks.querySelector('.asset-panel'),'a library, not a resource card');
- assert(decks.querySelector('.deck-library #deckFilter')&&decks.querySelector('.deck-library #deckSort')&&decks.querySelector('[data-deck-list]'),'search, sort and the list');assert(decks.querySelector('.deck-reuse a[href="formatting-slides.html"]'),'reuse advice links to the formatting guide');
+ assert(decks.querySelector('.deck-library #deckFilter')&&decks.querySelector('.deck-library #deckSort')&&decks.querySelector('[data-deck-list]'),'search, sort and the list');assert(decks.querySelector('.intro-rail .rail-item[data-kind="check"] a[href="formatting-slides.html"]'),'the reuse checks sit in the panel beside the intro and link to the formatting guide');assert(!decks.querySelector('.deck-reuse')&&!decks.querySelector('.next-step'),'nothing is left at the foot of the page');assert.deepEqual([...decks.querySelectorAll('.intro-rail .rail-label')].map(e=>e.textContent),['Three checks before reusing','Given a talk worth sharing?']);
  assert.equal(read('memos.html').querySelector('.page-head h1').textContent,'Memo and report templates');assert.equal(read('stands.html').querySelector('.page-head h1').textContent,'Exhibition kit');assert.equal(read('merchandise.html').querySelector('.page-head h1').textContent,'Print and giveaway files');
  assert(read('standard-template.html').querySelector('[data-fact="google slides"] .pending-link'),'the review build shows what still needs a link');
  const low=read('low-slides.html');assert(!low.querySelector('.live-link, .progress-links, details.guidance-detail'),'no status box, link row or folded team notes on the site pages');
@@ -484,7 +484,7 @@ const wait=()=>new Promise(r=>setTimeout(r,10));
  {const sh=read('share-presentation.html');assert.equal(sh.querySelector('.page-head h1').textContent,'Share your presentation');
   assert(sh.querySelector('a.button[data-share-deck][href*="servicedesk"]'),'the button opens the helpdesk until the form exists');assert.equal(sh.querySelectorAll('.use-steps li').length,3);
   assert(/approved slide decks/i.test(sh.querySelector('.share-hero').textContent),'it says some talks become approved slide decks');assert(!sh.querySelector('.share-page .next-step'),'no separate block at the foot');
-  assert(read('master-deck.html').querySelector('.next-step a[href="share-presentation.html"]'),'Approved slide decks invites people to share');
+  assert(read('master-deck.html').querySelector('.intro-rail .rail-item[data-kind="ask"] a[href="share-presentation.html"]'),'Approved slide decks invites people to share, in its Before you start panel');
   assert([...read('standard-template.html').querySelectorAll('.section-nav a')].some(a=>a.getAttribute('href')==='share-presentation.html'),'it sits in the Presentations menu');
   pass('Share your presentation explains the review and links to the form');}
  {const page=fs.readFileSync(path.join(root,'docs/fonts.html'),'utf8'),form='https://airtable.com/appTest/shrTest';

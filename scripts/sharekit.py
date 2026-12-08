@@ -42,9 +42,9 @@ def body(jira):
 
 def apply(pages, jira):
     pages[PAGE] = (TITLE, body(jira))
-    # Approved slide decks ends by inviting people to share their own talks.
+    # Approved slide decks invites people to share their own talks, in its "Before you start" panel.
     title, deck = pages['master-deck.html']
-    pages['master-deck.html'] = (title, deck + '<div class="next-step"><div><h2>Given a talk worth sharing?</h2><p>Share your '
-                                 'presentation for review. Some become approved slide decks.</p></div>'
-                                 f'<a class="button secondary" href="{PAGE}">Share your presentation</a></div>')
+    pages['master-deck.html'] = (title, deck + '<section data-rail><h2>Given a talk worth sharing?</h2><p>Share your '
+                                 'presentation for review. Some become approved slide decks.</p>'
+                                 f'<a href="{PAGE}">Share your presentation</a></section>')
     return pages

@@ -1,5 +1,12 @@
 # Changes
 
+## 2.29.3 Approved slide decks: advice beside the intro
+
+- **Approved slide decks has a "Before you start" panel**, like the section pages, level with the intro. It holds the two things that used to sit at the foot of the page: "Three checks before reusing" (the date, credits and your own copy, asking the speaker, and the formatting guide) and "Given a talk worth sharing?" (with Share your presentation). Both start closed, so the panel stays small, and the slide deck banner and the library keep the full width. The page now ends with the decks, then the next-page link to Share your presentation.
+- Any inner page can use the panel: sections marked `data-rail` go into it, built the same way as on the section pages.
+- **Fixed: the slide deck banner on phones.** Its phone layout rule came before the rules it had to override, so on a phone the text was squeezed into a narrow column beside the cover. It now stacks: cover, text, button.
+- Includes 2.29.2 (the video gallery's zoom). Three theme files change from 2.29.1: `page.vm`, `main.js` and `style.css`.
+
 ## 2.29.2 The video gallery moves like the photos
 
 - **Video and animation now has the same slow zoom as the photo gallery.** Its first slide used to sit still: it was turned on before the browser had drawn it, so its zoom had nowhere to start from, and on this page the gallery is the first thing you see. Every slideshow's first slide now fades in and starts its zoom straight away, on the photo gallery too.
