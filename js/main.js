@@ -914,13 +914,22 @@ document.addEventListener("DOMContentLoaded", () => {
   // (data-file-button="slide deck"): it appears once the file is there, with the file's size beside it.
   // If more than one edition is approved ("2026-10 SKAO slide deck", "2026-11 SKAO slide deck"), the newest wins:
   // the latest month in the name, then the latest upload.
-  function fileButtons(files, ctx) {
+  function newestFile(files, name) {
     const edition = (x) => { const m = String(x.title || "").match(/^(\d{4})[-. ]?(\d{2})/); return m ? +m[1] * 100 + +m[2] : 0; };
     const uploaded = (x) => Date.parse(x.version?.when || "") || 0;
+    const want = new RegExp(String(name || "").replace(/[^a-z0-9 ]/gi, "").replace(/ +/g, "[\\s_-]*"), "i");
+    return files.filter((x) => want.test(String(x.title || "")) && !/\.(png|jpe?g|webp)$/i.test(String(x.title || "")))
+      .sort((x, y) => edition(y) - edition(x) || uploaded(y) - uploaded(x))[0];
+  }
+  // "Updated 3 Dec 2026": when the file itself last changed, so people can tell before downloading whether theirs is current.
+  function showUpdated(el, f) {
+    const t = Date.parse(f?.version?.when || "");
+    if (!el || isNaN(t)) return;
+    el.textContent = "Updated " + fmt(t); el.dateTime = new Date(t).toISOString().slice(0, 10); el.hidden = false;
+  }
+  function fileButtons(files, ctx) {
     $$("[data-file-button]").forEach((a) => {
-      const want = new RegExp(a.dataset.fileButton.replace(/[^a-z0-9 ]/gi, "").replace(/ +/g, "[\\s_-]*"), "i");
-      const f = files.filter((x) => want.test(String(x.title || "")) && !/\.(png|jpe?g|webp)$/i.test(String(x.title || "")))
-        .sort((x, y) => edition(y) - edition(x) || uploaded(y) - uploaded(x))[0];
+      const f = newestFile(files, a.dataset.fileButton);
       const href = f && safeLink(ctx + (f._links?.download || ""));
       if (!href) return;
       const card = a.closest(".deck-hero, .content-body") || document, bytes = size(f.extensions?.fileSize);
@@ -929,6 +938,7 @@ document.addEventListener("DOMContentLoaded", () => {
       card.querySelector("[data-file-pending]")?.remove();
       const sz = card.querySelector("[data-file-size]");
       if (sz && bytes) { sz.textContent = bytes; sz.hidden = false; }
+      showUpdated(card.querySelector("[data-file-date]:not([data-kit-page])"), f);
     });
   }
   // Release details on the main card, read from the approved files: the newest upload date and,
@@ -1017,8 +1027,8 @@ document.addEventListener("DOMContentLoaded", () => {
     if (preview) {
       const at = (y, m) => new Date(Date.UTC(y, m - 1, 15)).toISOString();
       files = [
-        { title: "2026-09 About the SKAO.pptx", version: { when: at(2026, 9), by: { displayName: "Communications" } }, extensions: { fileSize: 48e6, comment: "Speaker: Example speaker · Event: Example conference · Audience: General public · Slides: 24 · Classification: Unrestricted" } },
-        { title: "2026-06 Construction progress, both sites.pptx", version: { when: at(2026, 6), by: { displayName: "Communications" } }, extensions: { fileSize: 120e6, comment: "Event: Example briefing · Slides: 18" } },
+        { title: "2026-09 About the SKAO.pptx", version: { when: at(2026, 9), by: { displayName: "Communications" } }, metadata: { labels: { results: [{ name: "international" }, { name: "timeline" }] } }, extensions: { fileSize: 48e6, comment: "Speaker: Example speaker · Event: Example conference · Audience: General public · Slides: 24 · Classification: Unrestricted" } },
+        { title: "2026-06 Construction progress, both sites.pptx", version: { when: at(2026, 6), by: { displayName: "Communications" } }, metadata: { labels: { results: [{ name: "technology" }, { name: "timeline" }] } }, extensions: { fileSize: 120e6, comment: "Event: Example briefing · Slides: 18" } },
       ];
     } else {
       if (!pageId) return;
@@ -1038,6 +1048,18 @@ document.addEventListener("DOMContentLoaded", () => {
       return out;
     };
     const CLASSES = ["Strictly Confidential", "Confidential", "For Project Use", "SKAO Staff Only", "Staff Resources", "Unrestricted"];
+    // Tags are the deck's labels in Confluence, apart from the ones the Hub itself uses. A label can't hold a space,
+    // so "big-lift" reads "Big lift"; names the SKAO writes its own way keep their spelling.
+    const HUB_LABELS = new Set(["approved", "superseded", "archived", "draft", "cover", "example"]);
+    const SPELT = { skao: "SKAO", ska: "SKA", "ska-low": "SKA-Low", "ska-mid": "SKA-Mid", srcnet: "SRCNet", meerkat: "MeerKAT", ai: "AI", uk: "UK", eu: "EU", stem: "STEM" };
+    const tagName = (label) => {
+      const l = String(label || "").toLowerCase().trim();
+      if (SPELT[l]) return SPELT[l];
+      const text = l.split(/[-_]+/).filter(Boolean).map((w) => SPELT[w] || w).join(" ");
+      return text ? text.charAt(0).toUpperCase() + text.slice(1) : "";
+    };
+    const tagsOf = (f) => [...new Set((f.metadata?.labels?.results || []).map((l) => String(l?.name || ""))
+      .filter((n) => n && !HUB_LABELS.has(n.toLowerCase())).map(tagName).filter(Boolean))].sort((a, b) => a.localeCompare(b));
     // Topic colours are cool on purpose: red, orange or green would read as a status (late, at risk, done).
     const TONES = ["#4150c4", "#0b7bb5", "#0f8580", "#6b4fc8", "#2d6f9e", "#5b6475"];
     const topics = [...new Set(rules.map((r) => r.group))];
@@ -1056,7 +1078,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const topic = info.topic || rules.find((r) => r.re.test(title))?.group || "Other decks";
       const ext = (title.match(/\.([a-z0-9]+)$/i)?.[1] || "file").toLowerCase();
       const id = String(f.id || "").replace(/^att/, "");
-      return { title, href, name, when, added, topic, ext, info, id, size: f.extensions?.fileSize, updated: Number(f.version?.number) > 1, by: f.version?.by?.displayName || "",
+      return { title, href, name, when, added, topic, tags: tagsOf(f), ext, info, id, size: f.extensions?.fileSize, updated: Number(f.version?.number) > 1, by: f.version?.by?.displayName || "",
         classification: info.classification || CLASSES.find((c) => new RegExp("(^|[\\s_-])" + c.replace(/ /g, "[\\s_-]+") + "($|[\\s_.-])", "i").test(base)) || "",
         cover: covers.get(baseOf(title)) || "" };
     }).filter(Boolean);
@@ -1076,6 +1098,7 @@ document.addEventListener("DOMContentLoaded", () => {
       // What the talk is: its topic, its title, then where and when it was given.
       const body = make("div", "deck-body"), kicker = make("p", "deck-kicker");
       kicker.append(make("span", "deck-topic", d.topic));
+      d.tags.filter((t) => t.toLowerCase() !== d.topic.toLowerCase()).forEach((t) => kicker.append(make("span", "deck-tag", t)));
       if (preview) kicker.append(make("span", "example-tag", "Example"));
       body.append(kicker, make("h3", "deck-title", d.name));
       const where = [d.info.event, d.when ? month(d.when) : ""].filter(Boolean).join(" · ");
@@ -1105,18 +1128,29 @@ document.addEventListener("DOMContentLoaded", () => {
       li.append(cover, body, foot);
       li._deck = d; return li;
     });
-    // Topic filters (only when there is more than one), search and sort.
+    // Filters: the topics (each deck has one, in its colour), then the tags (a deck can have several). A topic and a tag
+    // with the same name are one filter. Shown only when there is more than one way to narrow the list.
     let topic = "all";
+    const has = (d, key) => d.topic === key || d.tags.some((t) => t.toLowerCase() === key.toLowerCase());
     const present = topics.concat(["Other decks"]).filter((t) => decks.some((d) => d.topic === t));
-    if (present.length > 1) {
-      const chip = (key, label, n) => {
-        const b = document.createElement("button"); b.type = "button"; b.dataset.topicFilter = key; b.setAttribute("aria-pressed", String(key === "all"));
-        if (key !== "all") b.style.setProperty("--c", toneOf(key));
+    const tagKeys = [...new Set(decks.flatMap((d) => d.tags))].filter((t) => !present.some((x) => x.toLowerCase() === t.toLowerCase())).sort((a, b) => a.localeCompare(b));
+    if (present.length + tagKeys.length > 1) {
+      const chip = (key, label, n, kind = "topic") => {
+        const b = document.createElement("button"); b.type = "button"; b.dataset.topicFilter = key; b.dataset.kind = kind; b.setAttribute("aria-pressed", String(key === "all"));
+        if (kind === "topic" && key !== "all") b.style.setProperty("--c", toneOf(key));
         const c = document.createElement("span"); c.textContent = n; b.append(label + " ", c);
         b.addEventListener("click", () => { topic = key; chipBox.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); apply(); });
         return b;
       };
-      chipBox.replaceChildren(chip("all", "All", decks.length), ...present.map((t) => chip(t, t, decks.filter((d) => d.topic === t).length)));
+      const tagChips = tagKeys.map((t) => chip(t, t, decks.filter((d) => has(d, t)).length, "tag"));
+      // The tags start their own line, after a quiet label.
+      if (tagChips.length) {
+        const brk = document.createElement("span"), lab = document.createElement("span");
+        brk.className = "chip-break"; lab.className = "chip-row-label"; lab.textContent = "Tags";
+        brk.setAttribute("aria-hidden", "true"); lab.setAttribute("aria-hidden", "true"); tagChips.unshift(brk, lab);
+      }
+      chipBox.replaceChildren(chip("all", "All", decks.length), ...present.map((t) => chip(t, t, decks.filter((d) => has(d, t)).length)), ...tagChips);
+      chipBox.setAttribute("aria-label", tagKeys.length ? "Show a topic or tag" : "Show a topic");
       chipBox.hidden = false;
     }
     function apply() {
@@ -1126,7 +1160,7 @@ document.addEventListener("DOMContentLoaded", () => {
       let n = 0;
       sorted.forEach((li) => {
         const hay = li.textContent.toLowerCase();
-        const match = (topic === "all" || li.dataset.topic === topic) && words.every((w) => expand(w).some((alt) => hay.includes(alt)));
+        const match = (topic === "all" || has(li._deck, topic)) && words.every((w) => expand(w).some((alt) => hay.includes(alt)));
         li.hidden = !match; if (match) n++;
       });
       list.replaceChildren(...sorted);
@@ -1208,8 +1242,9 @@ document.addEventListener("DOMContentLoaded", () => {
   async function loadKit(box) {
     const ctx = document.body.dataset.context || "", own = document.body.dataset.pageId;
     const slots = [...box.querySelectorAll("[data-kit-image]")], pageOf = (slot) => slot.dataset.kitPage || own;
+    const dates = [...box.querySelectorAll("[data-file-date][data-kit-page]")];
     const filesOf = {};
-    await Promise.all([...new Set(slots.map(pageOf).filter(Boolean))].map(async (id) => {
+    await Promise.all([...new Set(slots.concat(dates).map(pageOf).filter(Boolean))].map(async (id) => {
       try { filesOf[id] = await attachmentsOf(id, ctx); } catch { filesOf[id] = []; }
     }));
     slots.forEach((slot) => {
@@ -1221,6 +1256,7 @@ document.addEventListener("DOMContentLoaded", () => {
       img.onload = () => slot.classList.add("has-image");
       img.src = href; slot.append(img);
     });
+    dates.forEach((el) => showUpdated(el, newestFile(filesOf[pageOf(el)] || [], el.dataset.fileDate)));
   }
   // Downloads grouped by the choice people are making: classification, office, partner, then file type.
   // A page shows them as a list (the default), as cards with a cover (decks and templates) or as logo

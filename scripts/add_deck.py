@@ -5,6 +5,8 @@
 
   python3 scripts/add_deck.py "2026-12 Green Generation, ICRI 2026.pptx" --details-only --audience "Policy makers"
 
+  python3 scripts/add_deck.py "2026-12 Green Generation, ICRI 2026.pptx" --details-only --tags "International, Timeline"
+
 - Name the deck "YYYY-MM Title.pptx": the month shows on its card. A picture beside it with the same name (.jpg or
   .png) goes up too, as its cover.
 - The details go in the attachment's comment, the way the Hub reads them ("Speaker: … · Event: … · Topic: …"), and
@@ -14,6 +16,9 @@
 - --details-only changes the details of a deck already on the page, without sending it again. Details you give
   replace those fields; the rest stay. It also mends details that arrived garbled ("Â·" for "·").
 - The details are written as JSON, which keeps "·" and accented names intact.
+- --tags adds keywords, comma-separated, as Confluence labels on the deck: "Science, Technology, International,
+  Timeline". The Hub shows them on the deck's card and as filters. Keep to a short shared list so filters stay useful.
+  Tags are only ever added here; to take one off, remove the label in Confluence (the deck's Attachments, Labels).
 
 It asks for your Confluence token, which never shows. To use the clipboard instead, copy the token and put
 CONFLUENCE_TOKEN="$(pbpaste)" in front of the command, then clear the clipboard with: pbcopy < /dev/null
@@ -56,6 +61,18 @@ def parse(comment):
     return out
 
 
+HUB_LABELS = {'approved', 'superseded', 'archived', 'draft', 'cover', 'example'}
+
+
+def tag_labels(tags):
+    """Confluence labels for "Science, Big lift": lower case, no spaces ("science", "big-lift"), none of the Hub's own."""
+    out = []
+    for t in str(tags or '').split(','):
+        label = re.sub(r'-{2,}', '-', re.sub(r'[^a-z0-9-]', '', re.sub(r'[\s_]+', '-', t.strip().lower()))).strip('-')
+        if label and label not in HUB_LABELS and label not in out: out.append(label)
+    return out
+
+
 def details(args, keep=None):
     """The comment: the details given, over any kept from before, in the usual order."""
     given = {'Speaker': args.speaker, 'Event': args.event, 'Topic': args.topic, 'Audience': args.audience,
@@ -71,6 +88,7 @@ def main(argv):
     ap.add_argument('deck'); ap.add_argument('--speaker'); ap.add_argument('--event'); ap.add_argument('--topic')
     ap.add_argument('--audience'); ap.add_argument('--made-by'); ap.add_argument('--classification')
     ap.add_argument('--details-only', action='store_true', help='change the details of a deck already on the page, without sending it')
+    ap.add_argument('--tags', help='keywords for the Hub\'s filter, comma-separated, for example "Science, Technology, Timeline"')
     args = ap.parse_args(argv)
     deck = Path(args.deck).expanduser()
     if not args.details_only:
@@ -120,22 +138,27 @@ def main(argv):
                 if e.code not in (400, 409) or number == current: raise
         return comment_of(att_id)[1] == text
 
+    tags = tag_labels(args.tags)
+
     def label(att_id):
+        """The approved label, which puts the deck on the Hub, and any tags."""
         http('POST', f'{base}/rest/api/content/{att_id}/label', {**head, 'Content-Type': 'application/json'},
-             json.dumps([{'prefix': 'global', 'name': 'approved'}]).encode())
+             json.dumps([{'prefix': 'global', 'name': n} for n in ['approved'] + tags]).encode())
 
     if args.details_only:
         att = existing.get(deck.name)
         if not att: sys.exit(f'No deck called {deck.name} on Approved slide decks. Check the name, including the month.')
         before = (att.get('extensions') or {}).get('comment') or (att.get('metadata') or {}).get('comment') or ''
         comment = details(args, keep=parse(before))
-        if not comment: sys.exit('No details to write. Give at least one, for example --topic Sustainability.')
+        if not comment and not tags: sys.exit('Nothing to write. Give a detail or tags, for example --topic Sustainability or --tags "Science, Timeline".')
         try:
-            ok = write_comment(att['id'], comment); label(att['id'])
+            ok = write_comment(att['id'], comment) if comment else True
+            label(att['id'])
         except HTTPError as e:
             sys.exit(f'Confluence said no ({e.code}: {reason(e)}). The details are as they were.')
-        print(f'{deck.name}: details now read: {comment}' if ok else
-              f'Confluence took the change but shows the details differently. Check the deck\'s card on the Hub.')
+        if comment: print(f'{deck.name}: details now read: {comment}' if ok else
+                          f'Confluence took the change but shows the details differently. Check the deck\'s card on the Hub.')
+        if tags: print(f'{deck.name}: tagged ' + ', '.join(tags) + '.')
         return
 
     comment = details(args)
@@ -145,6 +168,7 @@ def main(argv):
             print('The details may not show as written. Run this again with --details-only to set them.')
         label(att)
         print(f'Added {deck.name} to Approved slide decks, labelled approved' + (f', with: {comment}' if comment else '') + '.')
+        if tags: print('Tagged ' + ', '.join(tags) + '.')
         if cover:
             send(cover); print(f'Added its cover, {cover.name}.')
         else:

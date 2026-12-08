@@ -38,7 +38,7 @@ def template_page():
         '<h2 id="deckHeading">SKAO slide deck</h2>'
         '<p>The SKAO story in seven sections, with approved facts, photos, charts and layouts. '
         'Keep the slides you need and delete the rest.</p>'
-        f'<ul class="start-meta"><li>Version {DECK_VERSION}</li><li>PowerPoint</li><li data-file-size hidden></li>'
+        f'<ul class="start-meta"><li class="meta-date"><time data-file-date hidden></time></li><li>Version {DECK_VERSION}</li><li>PowerPoint</li><li data-file-size hidden></li>'
         '<li>Unrestricted</li></ul>'
         '<div class="start-actions"><a class="button" data-file-button="slide deck" hidden>Download the slide deck</a>'
         '<span class="file-pending" data-file-pending>Download coming soon</span></div>'
@@ -79,7 +79,8 @@ def banner(template_id):
             + slide('deck-cover', page_id=template_id) +
             '<div class="deck-banner-text"><p class="eyebrow">Starting a new presentation?</p>'
             '<h2 id="deckBannerHeading">Use the SKAO slide deck</h2>'
-            '<p>Ready-made slides with approved facts, photos and layouts, beside the blank template.</p></div>'
+            '<p>Ready-made slides with approved facts, photos and layouts, beside the blank template.</p>'
+            f'<p class="deck-banner-meta">Version {DECK_VERSION}<time data-file-date="slide deck" data-kit-page="{template_id}" hidden></time></p></div>'
             '<a class="button" href="standard-template.html#slide-deck">Get the slide deck</a></aside>')
 
 

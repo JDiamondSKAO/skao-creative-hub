@@ -1,5 +1,14 @@
 # Changes
 
+## 2.29.0 Tags for slide decks, and the slide deck's date
+
+- **Approved slide decks can be tagged**, after feedback from the Science team. Tags are keywords, such as Science, Technology, International or Timeline, and a deck can have several.
+  - They are the deck's labels in Confluence (the page's Attachments, then Labels), apart from the Hub's own "approved". A label can't hold a space, so "big-lift" reads "Big lift", and names like SKA-Low and SKAO keep their spelling.
+  - Each card shows its tags after its topic. The filters show them on a line of their own, after the topics. A topic and a tag with the same name are one filter, and search finds tags too.
+  - `add_deck.py --tags "Science, Technology"` adds them, to a new deck or, with `--details-only`, to one already there.
+- **The SKAO slide deck says when it was last updated**: first in its details on Slide deck and template, and under the banner on Approved slide decks ("Version 1.1 · Updated 3 Dec 2026"). The date comes from the file itself, so it is right whenever a new edition goes up, and nobody needs to download it to check.
+- Includes 2.28.1, which was not uploaded on its own. Three theme files change from the live 2.28.0: `page.vm`, `main.js` and `style.css`. Publish the Canto snapshot as well.
+
 ## 2.28.1 A short gallery of our best videos
 
 - **Video and animation shows six videos**, not fifteen: the event trailer, the end-of-year film, SKA-Mid construction 2024, the SKA Regional Centres animation, the SKA-Low first antenna film and the SKA-Mid core render.

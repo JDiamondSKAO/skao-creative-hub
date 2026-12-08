@@ -336,7 +336,8 @@ const wait=()=>new Promise(r=>setTimeout(r,10));
  assert(!stp.querySelector('.contents-item, .use-steps, .start-card'),'no slide-by-slide contents, how-to steps or second card');
  assert(stp.querySelector('.template-page[data-kit][data-no-toc]'),'one picture box, no contents rail');
  assert.equal(stp.querySelectorAll('#choose-version [data-downloads-slot] .variant-list li').length,6);
- assert.match(stp.querySelector('#slide-deck .start-meta li').textContent,/^Version \d+\.\d+$/,'the deck card leads with its version');
+ assert(stp.querySelector('#slide-deck .start-meta li.meta-date:first-child time[data-file-date][hidden]'),'the update date leads the deck card, once the file is found');
+ assert.match(stp.querySelector('#slide-deck .start-meta li:not(.meta-date)').textContent,/^Version \d+\.\d+$/,'then its version');
  const stVer=[...stp.querySelectorAll('.know-grid > div')].find(d=>d.querySelector('dt').textContent==='Versions');
  assert(stVer&&/Slide deck \d+\.\d+ \(\w+ \d{4}\), templates \d+\.\d+ \(\w+ \d{4}\)\./.test(stVer.textContent),'Good to know gives the deck and template versions apart');
  const stBanner=read('master-deck.html').querySelector('.deck-banner');
@@ -349,6 +350,8 @@ const wait=()=>new Promise(r=>setTimeout(r,10));
  const stBtn=stq('[data-file-button="slide deck"]');
  assert(!stBtn.hidden&&stBtn.getAttribute('href').includes('2026-11%20SKAO%20slide%20deck.pptx')&&stBtn.hasAttribute('download'),'the deck button downloads the newest edition: '+stBtn.getAttribute('href'));
  assert(!stq('[data-file-pending]')&&stq('[data-file-size]').textContent==='12.9 MB'&&!stq('[data-file-size]').hidden,'with its size: '+stq('[data-file-size]').textContent);
+ assert.equal(stq('.start-meta li.meta-date time').textContent,'Updated 3 Dec 2026','the newest edition\'s date leads its details, so nobody downloads it again for nothing');assert.equal(stq('.start-meta li.meta-date time').getAttribute('datetime'),'2026-12-03');
+ assert(stq('.start-meta li:first-child').classList.contains('meta-date'));
  const stRows=[...stl.window.document.querySelectorAll('#choose-version .dl-row .dl-label')].map(l=>l.textContent);
  assert.deepEqual(stRows,['Unrestricted','Staff Resources','SKAO Staff Only','For Project Use','Confidential','Strictly Confidential'],'the versions list keeps to the six templates: '+stRows);
  assert(!stq('#choose-version [data-downloads-slot]')&&!stq('.variant-list'),'the files replace the list of names');
@@ -420,6 +423,27 @@ const wait=()=>new Promise(r=>setTimeout(r,10));
    assert.equal(gq('.deck-event').textContent,'ICRI 2026, Rome · December 2026');assert.equal(gq('.deck-topic').textContent,'Sustainability');
    assert.equal(gq('.deck-facts .deck-who').textContent,'Dr Example Speaker');assert.equal(gq('.deck-facts .deck-role').textContent,'Director-General');
    assert.equal(gq('.deck-file .deck-class').textContent,'Unrestricted');assert(!gw.document.body.textContent.includes('Â'),'no stray characters');g.window.close();}
+  // Tags: a deck's Confluence labels (not the Hub's own), on its card after the topic and as filters after the topics.
+  {const g=dom('master-deck.html','confluence'),gw=g.window,gq=s=>gw.document.querySelector(s),gqa=s=>[...gw.document.querySelectorAll(s)];
+   const tid=routes['standard-template.html'].id,lab=(...n)=>({labels:{results:n.map(name=>({name}))}});
+   const decks=[{id:'att41',title:'2026-12 Green Generation, ICRI 2026.pptx',version:{when:'2026-12-03T10:00:00Z',number:1},metadata:lab('approved','international','timeline'),extensions:{fileSize:8e7,comment:'Topic: Sustainability'},_links:{download:'/download/attachments/'+id+'/g.pptx'}},
+    {id:'att42',title:'2026-10 SKA Science Overview.pptx',version:{when:'2026-12-08T10:00:00Z',number:1},metadata:lab('approved','science','timeline','ska-low','big-lift'),extensions:{fileSize:9e7,comment:'Topic: Science'},_links:{download:'/download/attachments/'+id+'/s.pptx'}},
+    {id:'att43',title:'2025-11 A journey through time.pptx',version:{when:'2025-11-15T10:00:00Z',number:1},metadata:lab('approved'),extensions:{fileSize:5e7,comment:'Topic: About the SKAO'},_links:{download:'/download/attachments/'+id+'/j.pptx'}}];
+   const editions=[{title:'2026-11 SKAO slide deck.pptx',version:{when:'2026-12-03T10:00:00Z'},_links:{download:'/download/attachments/'+tid+'/d.pptx'}},{title:'2026-10 SKAO slide deck.pptx',version:{when:'2026-10-20T10:00:00Z'},_links:{download:'/download/attachments/'+tid+'/c.pptx'}}];
+   gw.fetch=async u=>{const s=String(u);return {ok:true,json:async()=>({results:s.includes('/content/'+tid+'/child/attachment')?editions:s.includes('/child/attachment')?decks:[]})};};
+   gw.document.body.dataset.mode='confluence';gw.document.body.dataset.pageId=id;gw.eval(fs.readFileSync(path.join(root,'js/main.js'),'utf8').replace("document.addEventListener(\"DOMContentLoaded\", () => {",'(()=>{').replace(/\}\);\s*$/, '})();'));await wait();await wait();await wait();
+   const card=t=>gqa('.deck').find(li=>li.querySelector('.deck-title').textContent===t);
+   assert.deepEqual([...card('SKA Science Overview').querySelectorAll('.deck-tag')].map(e=>e.textContent),['Big lift','SKA-Low','Timeline'],'tags read as words, the SKAO\'s own spellings kept, and the topic is not repeated');
+   assert.deepEqual([...card('Green Generation, ICRI 2026').querySelectorAll('.deck-tag')].map(e=>e.textContent),['International','Timeline']);
+   assert.equal(card('A journey through time').querySelectorAll('.deck-tag').length,0,'the approved label is the Hub\'s, not a tag');
+   assert.deepEqual(gqa('.type-chips button').map(b=>b.textContent),['All 3','About the SKAO 1','Science 1','Sustainability 1','Big lift 1','International 1','SKA-Low 1','Timeline 2'],'topics first, then the tags, one filter per name');
+   assert(gq('.type-chips .chip-break + .chip-row-label')&&gq('.type-chips .chip-row-label').textContent==='Tags'&&gq('.type-chips button[data-kind="tag"]'),'the tags start their own line, after a quiet label');assert.equal(gq('.type-chips').getAttribute('aria-label'),'Show a topic or tag');
+   const shown=()=>gqa('.deck').filter(li=>!li.hidden).map(li=>li.querySelector('.deck-title').textContent).sort();
+   gq('.type-chips [data-topic-filter="Timeline"]').click();assert.deepEqual(shown(),['Green Generation, ICRI 2026','SKA Science Overview'],'a tag filters the decks');
+   gq('.type-chips [data-topic-filter="Science"]').click();assert.deepEqual(shown(),['SKA Science Overview']);
+   gq('#deckFilter').value='international';gq('#deckFilter').dispatchEvent(new gw.Event('input'));gq('.type-chips [data-topic-filter="all"]').click();assert.deepEqual(shown(),['Green Generation, ICRI 2026'],'search reads the tags too');
+   const bt=gq('.deck-banner .deck-banner-meta time');assert.equal(bt.textContent,'Updated 3 Dec 2026','the banner gives the slide deck\'s date, from the newest edition on its own page');assert(!bt.hidden);
+   assert(gq('.deck-banner .deck-banner-meta').textContent.startsWith('Version '),'beside its version');g.window.close();}
   const pv=dom('master-deck.html');assert.equal(pv.window.document.querySelectorAll('.deck').length,2,'the preview shows two examples');pv.window.close();
   pass('Approved slide decks is a library: approved decks newest first, each with cover, preview, details from its comment and size, with topics, search and sort');}
  {const d=dom('fonts.html','confluence'),w=d.window,doc=w.document,dlg=doc.querySelector('#welcomeDialog');

@@ -1,6 +1,6 @@
 # Creative Hub handover
 
-Updated 7 December 2026, for whoever picks this up next, whether a person or another AI. Read [AGENTS.md](AGENTS.md) for the working rules and [README.md](README.md) for how the project fits together.
+Updated 8 December 2026, for whoever picks this up next, whether a person or another AI. Read [AGENTS.md](AGENTS.md) for the working rules and [README.md](README.md) for how the project fits together.
 
 **This repository is public.** Internal links, credentials and working notes live in local files on the owner's Mac, listed at the end.
 
@@ -8,13 +8,19 @@ Updated 7 December 2026, for whoever picks this up next, whether a person or ano
 
 - **Live.** Theme **2.25.3** runs on the Scroll Viewport site for the Confluence space `CRH`. It was uploaded and checked on 3 December, with version 1.1 of the SKAO slide deck attached to Slide deck and template. Branch `main` holds the latest release, and each release is tagged.
 - **2.28.0 is live** (uploaded with its Canto snapshot by 7 December).
-- **2.28.1 is packaged.** Upload `page.vm`, `main.js` and `style.css` from `release/go-live/theme/`, then publish the Canto snapshot (`canto_sync.py --publish`; `build/canto` holds it). It gives Video and animation a short gallery of six videos with the caption on the picture, and keeps the slideshows' collections after the library's December reshuffle (below).
+- **2.29.0 is packaged** (it includes 2.28.1, which was not uploaded on its own). Upload `page.vm`, `main.js` and `style.css` from `release/go-live/theme/`, then publish the Canto snapshot (`canto_sync.py --publish`; `build/canto` holds it).
+  - Approved slide decks can be tagged, and the tags are filters (below).
+  - The SKAO slide deck says when it was last updated, beside the slides and in the banner on Approved slide decks.
+  - Video and animation shows a short gallery of six videos with the caption on the picture, and the slideshows keep their collections after the library's December reshuffle (below).
+- **Waiting on a decision:** the Science team keeps a Confluence area of slides from meetings and asked whether to migrate it here. Migrating would mean Communications approving every talk. The suggestion is to keep it where it is and link to it quietly from the foot of Approved slide decks, marked as not reviewed by Communications, with standout talks coming in through Share your presentation. Building the link needs the area's address in `dev/links.json`.
+- **Shared through the form (3 December), not yet reviewed:** two science overview talks, one a 117 MB PowerPoint (over the 100 MB limit, so it needs a lighter copy) and one a 1.7 GB Keynote (it needs a PowerPoint export and a much lighter copy).
 - **What 2.28.0 brought:**
   - Approved slide decks: cards of one height, the speaker with their role, the classification as a label, and no Preview.
   - All files lists the Canto files from Just added, under Photos and video.
   - Video and animation showed each video once, in its best version, with the caption under the picture. 2.28.1 replaces this with the short gallery.
   - Earlier in this run: Slide deck and template simplified, the announcement bar's own label, Canto files in Just added and the Sustainability topic.
 - **The ICRI deck's details** were saved with "Â·" for "·" (the upload sent them as a form field, which Confluence read as Latin-1). The Hub reads them correctly anyway. `python3 scripts/add_deck.py "2026-12 Green Generation, ICRI 2026.pptx" --details-only` mends them in Confluence too.
+- **Tags on slide decks** are the deck's Confluence labels, apart from `approved`. Add them in Confluence (the page's Attachments, then Labels) or with `add_deck.py --tags "Science, Timeline"` (`--details-only` for a deck already there). Keep to a short shared list, so the filters stay useful: Science, Technology, International and Timeline to start with. To take a tag off, remove the label in Confluence.
 - **Adding a deck to Approved slide decks:** `python3 scripts/add_deck.py "YYYY-MM Title.pptx" --speaker … --event … --topic …`. It sends the deck, labelled approved, with its details and a same-named cover picture. Decks must be under 100 MB, Confluence's limit on this site. The first was the DG's ICRI 2026 talk (3 December), a library copy whose trailer slide links to the trailer in the portal.
   - The details are written as JSON, so "·" and accented names arrive intact.
   - `--details-only` changes a deck's details without sending it again. Fields you give replace those fields; the rest stay.
